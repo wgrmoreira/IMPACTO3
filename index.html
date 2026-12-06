@@ -279,6 +279,9 @@ body.immersive #result .news-modal,#result .news-modal{border-color:#90ad77;back
   #sessionGate .racer-cover figcaption{font-size:9px;bottom:11px}
 }
 @media(prefers-reduced-motion:reduce){#result .news-anchor svg .cap-mouth{animation:none}}
+/* Align the breakdown with the total score, leaving the action area unobstructed. */
+.arena #eventPoints{left:auto;bottom:auto;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 50px)}
+@media(max-height:500px){.arena #eventPoints{right:max(10px,env(safe-area-inset-right));top:calc(max(5px,env(safe-area-inset-top)) + 46px)}}
 
 </style>
 </head>
@@ -8166,9 +8169,11 @@ function updateStockRollover(c,dt){
 }
 
 // The long axis points toward the foreground, with the bend on the near half.
+const rallyHills=[{start:-500,length:198,height:31},{start:105,length:216,height:38}];
 
 /* ==================== FASE 2 — RALLY ==================== */
-const rallyRoute={start:-1100,end:830,width:151*.60,gate:-110,incident:0,lanes:[-33,31],reactionTime:1.5};
+const rallyRoute={start:-1100,end:830,width:151*.60,gate:rallyHills[0].start+rallyHills[0].length/2-110,
+  incident:rallyHills[0].start+rallyHills[0].length/2,lanes:[-33,31],reactionTime:1.5};
 const rallyLiveCamera={x:1630,y:106,z:746,focal:1};
 const rallyLiveTarget={x:-178,y:-36,z:0};
 const rallyForward=(()=>{
@@ -8182,7 +8187,6 @@ const rallyRight=(()=>{
 })();
 const rallyUp={x:rallyRight.y*rallyForward.z,y:-rallyRight.x*rallyForward.z,z:rallyRight.x*rallyForward.y-rallyRight.y*rallyForward.x};
 const rallyImpactZoom=1.44*1.10;
-const rallyHills=[{start:-500,length:198,height:31},{start:105,length:216,height:38}];
 const rallyCarHeight=29,rallyDroneHeight=rallyCarHeight*1.5;
 let rallyArmed=false,rallySerial=0,rallyGround=null,rallyGroundKey='';
 let rallyClockCarry=0,rallyNextPaint=0,rallyDrone=null;
@@ -8710,7 +8714,7 @@ function beginRallySideRollover(c){
   const travel=Math.atan2(c.vy,c.vx),side=c.rallyTurnSide||1;
   c.rallySideRoll=true;c.rallyRollTravelAngle=travel;c.rallySideHeading=travel+side*Math.PI/2;c.angle=c.rallySideHeading;c.rallyPitch=0;
   const lateral=-Math.sin(c.angle)*c.vx+Math.cos(c.angle)*c.vy;
-  c.rollSign=lateral>0?-1:1;c.roll=0;c.rollTarget=c.rollSign*TAU*3;
+  c.rollSign=lateral>0?-1:1;c.roll=0;c.rollTarget=c.rollSign*TAU*2;
   c.rollSpeed=clamp(Math.abs(lateral)/31,10.8,13.2);c.rollBaseW=31;c.rollLanded=false;c.rallyRollContacts=0;
   c.vz=Math.min(c.vz||0,19);c.omega=0;c.stockPanelChecked=true;
   c.rallyDoorNegAngle=c.rallyDoorPosAngle=c.rallyDoorNegVelocity=c.rallyDoorPosVelocity=0;
@@ -8770,7 +8774,7 @@ function drawRallyDetachedDoor(p){
 function updateRallySuspension(c,previousX,dt){
   const floor=rallyHeight(c.x,c.y),slope=(rallyHeight(c.x+1,c.y)-rallyHeight(c.x-1,c.y))/2,speed=Math.hypot(c.vx,c.vy);
   if(c.rallyGrounded&&c.vz<=.01){
-    if(!c.rollover&&c.vx>330&&Math.abs(c.y-rallyRoadY(c.x))<rallyRoute.width+5){
+    if(!c.rollover&&!(c.rallyTriggered&&c.rallyManeuverAt===undefined)&&c.vx>330&&Math.abs(c.y-rallyRoadY(c.x))<rallyRoute.width+5){
       for(let i=0;i<rallyHills.length;i++){
         const hill=rallyHills[i],launch=hill.start+hill.length*.421;
         if(previousX<=launch&&c.x>launch){
@@ -9190,8 +9194,10 @@ function updateSpaVehicle(c,dt){
 function formulaImpact(c,force,nx,ny){
   if(force<35)return;
   c.spaHit=true;
-  const frontal=nx===0&&ny===0?1:Math.abs(Math.cos(c.angle)*nx+Math.sin(c.angle)*ny);
-  if(!c.noseBroken&&force>88&&(frontal>.36||force>215)){
+  // nx/ny point away from the contact: only a signed frontal impact can break the wing.
+  const normal=Math.hypot(nx,ny);
+  const frontal=normal>1e-6?-(Math.cos(c.angle)*nx+Math.sin(c.angle)*ny)/normal:0;
+  if(!c.noseBroken&&force>88&&frontal>.65){
     c.noseBroken=true;
     for(let i=0;i<5;i++){
       const u=43+(i%2)*8,v=(i-2)*8,[x,y,z]=carPoint(c,u,v,6);
