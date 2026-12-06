@@ -3133,7 +3133,7 @@ function drawCCTVLargeOSD(frame){
   ctx.save();ctx.textBaseline='top';ctx.shadowColor='#000b';ctx.shadowBlur=3;
   ctx.fillStyle='#04141bd1';ctx.fillRect(pad-10,pad-8,leftWidth,height);ctx.fillRect(right-rightWidth+10,pad-8,rightWidth,height);
   ctx.textAlign='left';ctx.fillStyle='#e5f7ed';ctx.font='bold '+font+'px monospace';ctx.fillText((activeMap===1?'HELI 01 / STOCK CAR':activeMap===3?'CAM 03 / F1 SPA':'CAM 02 / RALLY'),pad,pad);
-  ctx.font=Math.max(11,font-9)+'px monospace';ctx.fillStyle='#bcd9cf';ctx.fillText(activeMap===1?'REPLAY · GRANDE ANGULAR':activeMap===3?'REPLAY · EAU ROUGE — RAIDILLON':'REPLAY · CÂMERA FIXA NO POSTE',pad,pad+font+13);
+  ctx.font=Math.max(11,font-9)+'px monospace';ctx.fillStyle='#bcd9cf';ctx.fillText(activeMap===1?'REPLAY · GRANDE ANGULAR':activeMap===3?'REPLAY · EAU ROUGE — RAIDILLON':'REPLAY · VISTA LATERAL ELEVADA',pad,pad+font+13);
   const total=SUN.hour*3600+Math.floor(frame.time),time=[Math.floor(total/3600)%24,Math.floor(total/60)%60,total%60].map(n=>String(n).padStart(2,'0')).join(':');
   ctx.textAlign='right';ctx.font='bold '+(font-2)+'px monospace';ctx.fillStyle='#f2f9f5';ctx.fillText('REC · GRAVAÇÃO',right,pad);
   ctx.fillStyle=Math.floor(frame.time*2)%2?'#a73f3f':'#ff625b';ctx.beginPath();ctx.arc(right-rightWidth+font*.8,pad+font*.45,Math.max(5,font*.24),0,TAU);ctx.fill();
@@ -7257,7 +7257,7 @@ function stockImpactYaw(c,other,nx,ny,force){
 function stockImpactRoll(c,nx,ny,force){
   const rally=c.kind==='rallyCar',height=rally?c.z-rallyHeight(c.x,c.y):c.z;
   const trigger=rally?c.rallyTriggered&&c.rallyManeuverAt===elapsed:c.stockTumble&&c.stockManeuverAt===elapsed;
-  if(c.rollover||height>20&&!trigger||c.stockTriggered&&c.stockManeuverAt===undefined)return;
+  if(c.rollover||height>20&&!trigger||c.stockTriggered&&c.stockManeuverAt===undefined||rally&&c.rallyTriggered&&c.rallyManeuverAt===undefined)return;
   const lateral=Math.abs(-Math.sin(c.angle)*nx+Math.cos(c.angle)*ny);
   const travel=-Math.sin(c.angle)*c.vx+Math.cos(c.angle)*c.vy;
   const trip=Math.abs(travel)>105||Math.abs(c.omega)>2;
@@ -7690,7 +7690,7 @@ function updateStockRollover(c,dt){
 }
 
 // The long axis points toward the foreground, with the bend on the near half.
-const rallyRoute={start:-1100,end:830,width:151*.60,gate:-830*2/3,lanes:[-33,31],reactionTime:1.5};
+const rallyRoute={start:-1100,end:830,width:151*.60,gate:-110,incident:0,lanes:[-33,31],reactionTime:1.5};
 const rallyLiveCamera={x:1630,y:106,z:746,focal:1};
 const rallyLiveTarget={x:-178,y:-36,z:0};
 const rallyForward=(()=>{
@@ -7878,24 +7878,11 @@ function drawRallySpectatorTape(s){
   line(rallyGroundPoint(x,y,16),rallyGroundPoint(x2,y2,16),'#bf793f',1.95);
   for(const [a,b] of [[x,y],[x2,y2]])box(a-1.2,b-1.2,2.4,2.4,19,'#b59b77','#796853','#907d62',rallyHeight(a,b));
 }
-function drawRallyPole(s){
-  const {x,y,ground,angle}=s,poleTop=ground+s.mastHeight;
-  box(x-6,y-6,12,12,6,'#91968b','#536658','#758478',ground);
-  box(x-2.2,y-2.2,4.4,4.4,s.mastHeight,'#9ea99e','#74857a','#899b8d',ground+5);
-  const mount={x,y,z:poleTop,angle};
-  line(carPoint(mount,0,0,-11),carPoint(mount,10,0,3),'#708a84',2.4);
-  carBox(mount,5,-4,16,8,0,7,'#c1c9b9','#788f85','#a1aea2');
-  carBox(mount,21,-2.6,1.2,5.2,1,4,'#354a51','#243a43','#263b46');
-}
 function addRallyRoadsideScenery(){
   const {width}=rallyRoute;
-  const poleX=865,poleY=rallyRoadY(poleX)+width+50,ground=rallyHeight(poleX,poleY),mastHeight=264;
-  const target={x:-318,y:rallyRoadY(-318),z:rallyHeight(-318)+9};
-  const angle=Math.atan2(target.y-poleY,target.x-poleX);
-  const pole={x:poleX,y:poleY,ground,angle,mastHeight,w:12,d:12,h:mastHeight+12,category:'securityCamera',material:'metal',
-    indestructible:true,colliders:[{x:poleX-3,y:poleY-3,w:6,d:6,zMin:ground,zMax:ground+mastHeight}]};
-  addMapScenery(pole,rect(poleX-6,poleY-6,12,12),drawRallyPole);
-  setReplayCamera({x:poleX+Math.cos(angle)*23,y:poleY+Math.sin(angle)*23,z:ground+mastHeight+3},target);
+  const target={x:rallyRoute.incident+65,y:rallyRoadY(rallyRoute.incident),z:rallyHeight(rallyRoute.incident)+12};
+  // Elevated lateral replay view; no physical camera or pole in this stage.
+  setReplayCamera({x:target.x,y:target.y+700,z:820},target);
 
   for(const [x,side,r] of [[-878,-1,13],[-738,1,16],[-529,-1,15],[-320,1,12],[-62,-1,15],[66,1,12],[281,1,17],[553,-1,14],[748,1,16]]){
     const y=rallyRoadY(x)+side*(width+r+21),ground=rallyHeight(x,y),h=r*.92;
@@ -7942,7 +7929,7 @@ function buildRallyStage(){
     const seed=i+row*23+(side+1)*79,x=-1200+i*119+(seeded(seed,citySeed)-.5)*61;
     const v=side*(rallyRoute.width+64+row*86+(seeded(seed+533,citySeed)-.5)*43),y=rallyRoadY(x)+v;
     if(Math.abs(y)>540||side<0&&(row===0&&x>82&&x<490||row===1&&x>204&&x<465)||
-      side>0&&row===0&&x>700&&y<rallyRoadY(865)+rallyRoute.width+92)continue;
+      side>0&&row===0&&(x>700&&y<rallyRoadY(865)+rallyRoute.width+92||x>rallyRoute.incident-170&&x<rallyRoute.incident+240))continue;
     const h=75+seeded(seed+62,citySeed)*69,r=22+seeded(seed+72,citySeed)*17;
     const ground=rallyHeight(x,y),backdrop=row>=1;
     const s={x,y,h,r,ground,w:12,d:12,crownRadius:r,forestTone:trees[seed%4],rallyVariation:seed%4,rallyTree:true,
@@ -8164,7 +8151,7 @@ function startRallyIncident(c){
   c.rallyTurnSide=seeded(c.stockNumber+23,citySeed+608)<.5?-1:1;
   c.rallySpinOffset=c.rallyTurnSide*(37+seeded(c.stockNumber+19,citySeed+607)*7);
   c.x=rallyRoute.gate;c.y=rallyRoadY(c.x)+c.rallyOffset;
-  c.omega=c.rallyTurnSide*5.3;c.vy+=c.rallyTurnSide*36;
+  c.omega=c.rallyTurnSide*1.8;c.vy+=c.rallyTurnSide*36;
   crashFocus={x:c.x,y:c.y};$('stockTrigger').hidden=true;
   $('status').textContent='↝ PERDA DE CONTROLE NO RALLY';
   $('announce').textContent='O carro perdeu aderência na terra.';
@@ -8205,11 +8192,13 @@ function driveRallyTraffic(dt){
   const c=player,side=c.rallyTurnSide;
   const roadVy=rallyRoadSlope(c.x)*c.vx;
   const toward=clamp((c.rallySpinOffset-(c.y-rallyRoadY(c.x)))*5,-134,134);
-  if(elapsed<.60&&!c.rollover){
+  if(c.rallyManeuverAt===undefined&&c.x+c.vx*dt<rallyRoute.incident&&!c.rollover){
     c.vx*=Math.exp(-1.4*dt);
     c.vy+=clamp(roadVy+toward-c.vy,-360*dt,360*dt);
-  }else if(c.rallyManeuverAt===undefined&&(c.rollover||c.rallyGrounded||elapsed>1.35)){
-    c.rallyManeuverAt=elapsed;
+  }else if(c.rallyManeuverAt===undefined){
+    c.x=rallyRoute.incident;c.z=rallyHeight(c.x,c.y);c.rallyGrounded=true;
+    c.rallyManeuverAt=elapsed;c.rallyManeuverX=c.x;
+    crashFocus={x:c.x,y:rallyRoadY(c.x)};
     if(!c.rollover){
       tryRollover(c,0,side,505);
       if(c.rollover){c.rollTarget=c.rollSign*Math.PI*3;c.rollSpeed=8.7;c.vz=Math.min(c.vz,47);c.omega=-side*1.52}
@@ -8297,7 +8286,7 @@ function rallyDust(c){
 }
 
 // A compact diorama of the Eau Rouge / Raidillon left-right-left climb.
-const spaRoute={start:-1100,end:1040,half:107,gate:-540,lanes:[-43,39],reaction:.82};
+const spaRoute={start:-1100,end:1040,half:107,gate:-80,lanes:[-43,39],reaction:.82};
 const spaCamera={x:1760,y:640,z:1120,focal:1};
 const spaTarget={x:-95,y:0,z:64};
 const spaForward=(()=>{
@@ -8484,7 +8473,11 @@ function addSpaCar(x,lane){
 function spawnSpaCar(){
   if(firstCrashAt!==null&&postCrashArrivals>=postCrashLimit)return null;
   const lane=spaSerial%2,c=addSpaCar(-1235,lane)||addSpaCar(-1235,1-lane);
-  if(c&&firstCrashAt!==null)postCrashArrivals++;
+  if(c&&firstCrashAt!==null){
+    c.spaLateArrival=postCrashArrivals>=postCrashLimit-5;
+    if(c.spaLateArrival)c.spaReactionDelay=.18+seeded(c.spaNumber,citySeed+319)*.10;
+    postCrashArrivals++;
+  }
   return c;
 }
 function initializeSpaRound(){
@@ -8520,13 +8513,35 @@ function driveSpaTraffic(dt){
       if(other===c||gap<5||gap>330)continue;
       if(!other.affected&&other.spaLane===c.spaLane&&gap<175)desired=Math.min(desired,Math.max(80,other.vx+(gap-124)*1.5));
       if(reacting&&other.affected&&Math.abs(other.y-spaY(other.x)-offset)<91){
+        if(c.spaLateArrival){
+          c.spaHazardSeenAt??=elapsed;
+          if(elapsed-c.spaHazardSeenAt<c.spaReactionDelay)continue;
+          if(c.spaLateAvoidAt===undefined){
+            c.spaLateAvoidAt=elapsed;
+            const current=c.y-spaY(c.x),choices=[-118,-78,78];
+            let best=Infinity;
+            for(const lane of choices){
+              let risk=Math.abs(lane-current)*.14;
+              for(const wreck of cars){
+                if(!wreck.affected||wreck.x<c.x||wreck.x>c.x+360)continue;
+                const width=Math.abs(Math.sin(wreck.angle))*wreck.l/2+Math.abs(Math.cos(wreck.angle))*wreck.w/2;
+                risk+=Math.max(0,width+c.w*.5+12-Math.abs(wreck.y-spaY(wreck.x)-lane))*5;
+              }
+              if(risk<best){best=risk;c.spaLateAvoidOffset=lane}
+            }
+          }
+          offset=c.spaLateAvoidOffset;
+          desired=Math.min(desired,Math.sqrt(Math.max(20,gap-30)*630));
+          continue;
+        }
         c.spaAvoidAt??=elapsed;
         if(c.spaNumber%4!==0)offset=c.spaLane===0?-148:145;
         desired=Math.min(desired,Math.sqrt(Math.max(20,gap-40)*570));
       }
     }
-    const old=c.vx;c.vx+=clamp(desired-c.vx,-355*dt,192*dt);
-    const current=c.y-spaY(c.x),steer=c.spaAvoidAt===undefined?130:Math.min(144,30+(elapsed-c.spaAvoidAt)*180);
+    if(c.spaLateAvoidAt!==undefined)offset=c.spaLateAvoidOffset;
+    const old=c.vx;c.vx+=clamp(desired-c.vx,-(c.spaLateArrival?245:355)*dt,192*dt);
+    const current=c.y-spaY(c.x),steer=c.spaLateAvoidAt!==undefined?Math.min(112,26+(elapsed-c.spaLateAvoidAt)*165):c.spaAvoidAt===undefined?130:Math.min(144,30+(elapsed-c.spaAvoidAt)*180);
     c.vy=spaSlope(c.x)*c.vx+clamp((offset-current)*4.2,-steer,steer);
     c.angle=Math.atan2(c.vy,Math.max(140,c.vx));c.braking=c.vx<old-10*dt;
     if(spaArmed&&c.x<spaRoute.gate&&c.vx>0){
@@ -8854,7 +8869,7 @@ sunShadowPoint=function(p){
 const beforeSpaCastShadow=castScenerySunShadow;
 castScenerySunShadow=function(s){if(activeMap===3){if(s.spaBackdrop)return;if(s.rallyTree){fillSunShadowSphere(s.x,s.y,s.ground+s.h*.7,s.r*.7,.8);return}}beforeSpaCastShadow(s)};
 const beforeSpaReplayFocal=replayFocalLength;
-replayFocalLength=function(){return activeMap===3?Math.min(W*.43,H*.80)*1.10:beforeSpaReplayFocal()};
+replayFocalLength=function(){return activeMap===3?Math.min(W*.43,H*.80)*1.10:activeMap===2?Math.min(W*.65,H*1.20):beforeSpaReplayFocal()};
 const beforeSpaBrakeMarks=updateBrakeMarks;
 updateBrakeMarks=function(c,dt){
   if(c.kind!=='formula')return beforeSpaBrakeMarks(c,dt);
