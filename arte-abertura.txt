@@ -1,0 +1,8 @@
+Arte da abertura — Impacto 3 / Racer Edition
+
+Arquivo: racer-cover.jpg
+Modo: ferramenta integrada image_gen; geração original.
+Integração: JPEG otimizado e incorporado ao HTML para o jogo continuar independente de arquivos externos.
+
+Prompt final:
+Use case: ads-marketing. Create an original photorealistic racing-game cover banner, wide landscape composition, featuring exactly three beautifully detailed miniature-scale race cars posed on a realistic asphalt circuit: a stock-car racing sedan at left, a compact rally hatchback with auxiliary lamps in the center, and an open-wheel Formula 1 style single seater at right. All three complete cars visible, dramatic low front three-quarter perspective, balanced lineup, no overlap obscuring any vehicle. Muted graphite, desaturated silver-green, restrained burgundy accents, realistic carbon fiber, rubber slicks, dusty rally tires, racing stickers without readable brand names. Advanced cinematic overcast lighting, soft bright rim lights, subtle wet asphalt reflections, hazy grandstands and track fencing in the background. Inspired by premium motorsport videogame key art, high photographic realism and realistic physically based materials. Cars occupy central lower two thirds, upper quarter is softly lit atmospheric negative space. No people, no logos, no lettering, no watermarks. Sophisticated desaturated pale sage and charcoal palette suitable for a premium light-green Impacto 3 Racer Edition game interface.
