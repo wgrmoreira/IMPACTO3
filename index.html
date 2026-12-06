@@ -1489,13 +1489,13 @@ function updateRiderDistance(p){
 }
 function resetAccidentView(){lastRoundPointAt=0;roundObservedScore=0;postCrashLimit=Math.round(Math.floor(rand(10,16))*ROAD_TRAFFIC_SCALE)+4;postCrashArrivals=0;pendingReckless=[];tankersSpawned=0;nextTankerAt=0;stationaryTime=0;explosionEffects=[];explosionCount=0;extraCarsSpawned=0;cameraZoom=1;crashFocus=null;bloodMarks=[]}
 function updateAccidentZoom(dt){
-  const target=firstCrashAt===null?1:activeMap===2?rallyImpactZoom:1.30;
+  const target=firstCrashAt===null?1:activeMap===2?rallyImpactZoom:activeMap===1?1.30*1.15:1.30*1.20;
   cameraZoom+=(target-cameraZoom)*(1-Math.exp(-3.6*dt));
   if(Math.abs(target-cameraZoom)<.0001)cameraZoom=target;
 }
 function applyAccidentZoom(){
   if(cameraZoom===1)return;
-  const focus=crashFocus?project(crashFocus.x,crashFocus.y,activeMap===2?rallyHeight(crashFocus.x,crashFocus.y):0):{x:W*.5,y:H*.5};
+  const focus=crashFocus?project(crashFocus.x,crashFocus.y,activeMap===2?rallyHeight(crashFocus.x,crashFocus.y):activeMap===4?spaHeight(crashFocus.x,crashFocus.y):0):{x:W*.5,y:H*.5};
   const x=clamp(focus.x,W*.2,W*.8),y=clamp(focus.y,H*.2,H*.8);
   // Transform the cached scenery and moving objects together, preserving their
   // alignment without rebuilding every scenery cache during the zoom animation.
@@ -7703,7 +7703,7 @@ const rallyRight=(()=>{
   return {x:rallyForward.y/n,y:-rallyForward.x/n};
 })();
 const rallyUp={x:rallyRight.y*rallyForward.z,y:-rallyRight.x*rallyForward.z,z:rallyRight.x*rallyForward.y-rallyRight.y*rallyForward.x};
-const rallyImpactZoom=1.44;
+const rallyImpactZoom=1.44*1.10;
 const rallyHills=[{start:-500,length:198,height:31},{start:105,length:216,height:38}];
 const rallyCarHeight=29,rallyDroneHeight=rallyCarHeight*1.5;
 let rallyArmed=false,rallySerial=0,rallyGround=null,rallyGroundKey='';
@@ -8701,8 +8701,8 @@ function drawSpaCameraPole(s){
   if(SUN.night)glowAt(s.x-13,s.y+13,z+2,3,'#dd4b41',.7);
 }
 function spaHelicopterAt(){
-  const t=worldTime*.16,x=-170+Math.cos(t)*440,y=spaY(x)+Math.sin(t)*225;
-  return{x,y,z:spaHeight(x,y)+290+Math.sin(t*3)*12,angle:Math.atan2(Math.cos(t)*225,-Math.sin(t)*440),
+  const t=worldTime*.16,x=330+Math.cos(t)*180,y=spaY(x)+Math.sin(t)*170;
+  return{x,y,z:spaHeight(x,y)+210+Math.sin(t*3)*12,angle:Math.atan2(Math.cos(t)*170,-Math.sin(t)*180),
     hoverPitch:Math.sin(t*3)*.025,hoverBank:Math.sin(t*2)*.04,h:54,helicopter:true};
 }
 function buildSpaTires(){
@@ -8854,7 +8854,7 @@ sunShadowPoint=function(p){
 const beforeSpaCastShadow=castScenerySunShadow;
 castScenerySunShadow=function(s){if(activeMap===3){if(s.spaBackdrop)return;if(s.rallyTree){fillSunShadowSphere(s.x,s.y,s.ground+s.h*.7,s.r*.7,.8);return}}beforeSpaCastShadow(s)};
 const beforeSpaReplayFocal=replayFocalLength;
-replayFocalLength=function(){return activeMap===3?Math.min(W*.43,H*.80):beforeSpaReplayFocal()};
+replayFocalLength=function(){return activeMap===3?Math.min(W*.43,H*.80)*1.10:beforeSpaReplayFocal()};
 const beforeSpaBrakeMarks=updateBrakeMarks;
 updateBrakeMarks=function(c,dt){
   if(c.kind!=='formula')return beforeSpaBrakeMarks(c,dt);
