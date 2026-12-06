@@ -352,9 +352,12 @@ body.immersive #result .news-modal,#result .news-modal{border-color:#90ad77;back
 <div class="sr" id="announce" role="status" aria-live="polite"></div>
 </div>
 <script>
+/* Shared engine, stage definitions, integration, then startup. */
 (()=>{
 'use strict';
-const $=id=>document.getElementById(id),canvas=$('game');let ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id),canvas=$('game');
+
+let ctx=canvas.getContext('2d');
 const TAU=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=n=>Math.round(n).toLocaleString('pt-BR'),padded=n=>fmt(n).padStart(7,'0');
 let W=1400,H=700,DPR=1,scale=1,ox=0,oy=0;
@@ -380,9 +383,19 @@ async function enterSession(){
   }finally{viewportEntryBusy=false;$('enterGame').disabled=false}
 }
 function onFullscreenChange(){if(fullElement()){fullscreenObtained=true;adaptOrientation()}else if(fullscreenObtained&&sessionStarted){sessionPaused=true;$('sessionTitle').textContent='CAOS EM PAUSA.';$('sessionDescription').textContent='Volte à tela cheia para continuar de onde parou.';$('enterGame').querySelector('b').textContent='RETOMAR JOGO';$('sessionGate').hidden=false;$('enterGame').focus()}stabilizeGameViewport()}
-window.addEventListener('resize',checkOrientation);document.addEventListener('fullscreenchange',onFullscreenChange);document.addEventListener('webkitfullscreenchange',onFullscreenChange);
-$('enterGame').addEventListener('click',enterSession);$('fullscreen').addEventListener('click',async()=>{await requestImmersion()});checkOrientation();
-try{const saved=Number(localStorage.getItem('impacto-record-average-v2'));record=Number.isFinite(saved)&&saved>0?saved:0}catch(e){}$('record').textContent=record.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+window.addEventListener('resize',checkOrientation);
+
+document.addEventListener('fullscreenchange',onFullscreenChange);
+
+document.addEventListener('webkitfullscreenchange',onFullscreenChange);
+$('enterGame').addEventListener('click',enterSession);
+
+$('fullscreen').addEventListener('click',async()=>{await requestImmersion()});
+
+checkOrientation();
+try{const saved=Number(localStorage.getItem('impacto-record-average-v2'));record=Number.isFinite(saved)&&saved>0?saved:0}catch(e){}
+
+$('record').textContent=record.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 let palette=['#e84a68','#ead039','#eee9d9','#424e83','#ec8734','#65bb43','#b94ac8','#3fc7d6'];
 let sizedActiveMap;
 function resize(){const r=canvas.getBoundingClientRect();const nextW=Math.max(1,r.width),nextH=Math.max(1,r.height),nextDPR=Math.min(devicePixelRatio||1,2);if(sizedActiveMap===activeMap&&W===nextW&&H===nextH&&DPR===nextDPR&&canvas.width===Math.round(nextW*nextDPR)&&canvas.height===Math.round(nextH*nextDPR))return;sizedActiveMap=activeMap;W=nextW;H=nextH;DPR=nextDPR;canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);scale=H>W?Math.min(W/890,H/1200):H<360?Math.min(W/1650,H/590):Math.min(W/2050,H/1050);ox=W*.5;oy=H*(H>W?.51:.48);if(activeMap===1){scale=Math.min(W/2170,H/1288);oy=H*.5}else if(activeMap===2)fitRallyCamera();else if(activeMap===3)fitSpaCamera();sceneryCache.clear();replayLastRender=-1;}
@@ -697,7 +710,6 @@ if(!a.soundContacts)a.soundContacts=new WeakMap();if(worldTime-(a.soundContacts.
 if(newCars||force>=35){combo=worldTime-lastHit<1.7?Math.min(6,combo+.4):1;maxCombo=Math.max(maxCombo,combo);lastHit=worldTime;let points=Math.round((force*5+newCars*800)*combo);score+=points;const x=(a.x+b.x)/2,y=(a.y+b.y)/2;pointLabel(x,y,points,'COLISÃO','#e1ffa1');rings.push({x,y,life:.4});emitDebris(x,y,force,a.color);shake=Math.min(12,force/50);if(newCars&&hitCount>=2){$('comboPop').classList.add('show');$('comboPop').querySelector('strong').textContent=hitCount>=7?'DESTRUIÇÃO TOTAL':hitCount>=4?'EFEITO DOMINÓ':'REAÇÃO EM CADEIA';popTimer=1.4}if(hitCount===1){hitStop=.065;$('status').textContent='✦ IMPACTO! DEIXE A FÍSICA TRABALHAR'}updateHUD();}}
 function emitDebris(x,y,force,color){for(let k=0;k<Math.min(36,12+force/20);k++){let a=rand(0,TAU),v=rand(45,180);particles.push({x,y,z:rand(8,30),vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:rand(45,170),life:rand(.5,1.5),max:1.5,size:rand(1,4),color:k%3===0?color:k%3===1?'#ffe397':'#a0d7d4',type:k%3===1?'spark':'debris'})}}
 
-
 function update(dt){
 if(!forestHistoryPriming&&(sessionPaused||portraitBlocked||document.hidden||helpWasOpen))return;worldTime+=dt;updateAccidentZoom(dt);
 if(state==='result')return;
@@ -841,7 +853,6 @@ function drawCar(c){
 
 function shade(hex,f){let rgb;if(hex.startsWith('#')){let n=parseInt(hex.slice(1),16);rgb=[n>>16,n>>8&255,n&255]}else rgb=(hex.match(/[0-9.]+/g)||[100,100,100]).slice(0,3).map(Number);return 'rgb('+rgb.map(n=>Math.round(clamp(n*f,0,255))).join(',')+')'}
 
-
 const sceneryCache=new Map();
 const scenery=[
  {x:-540,y:-330,w:235,d:145,h:240,f:()=>building(-540,-370,235,145,205,0)},
@@ -858,7 +869,9 @@ for(const [x,y]of [[-620,-151],[-215,153],[245,-153],[685,153],[-98,340],[98,-34
 for(const [x,y]of [[-101,-148],[101,147]])scenery.push({x,y,w:18,d:18,h:90,f:()=>trafficLight(x,y)});
 for(const [x,y]of [[-655,205],[390,220]])scenery.push({x,y,w:50,d:30,h:35,f:()=>bench(x,y)});
 for(const [x,y]of [[-220,-203],[190,240],[-570,225]])scenery.push({x,y,w:20,d:20,h:35,f:()=>{prism(chamfer(x,y,14,13,3),0,23,'#9cb49a','#688c7b','#7fa18a');box(x-1,y-1,16,15,3,'#bec6ab','#8ea494','#a6b89d',23);line([x+4,y+13.3,8],[x+4,y+13.3,20],'#547b6a',1);line([x+9,y+13.3,8],[x+9,y+13.3,20],'#547b6a',1)}});
-const people=[];for(let i=0;i<27;i++){const upper=i%2===0,x=-730+seeded(i,11)*1430,y=upper?-175-seeded(i,8)*22:185+seeded(i,12)*38;if(Math.abs(x)<150)continue;people.push({x,y,phase:seeded(i,9)*TAU,travel:5+seeded(i,4)*10,coat:['#ff354f','#ffcf23','#22c5ff','#e546fa','#62ef39','#ff7b24'][i%6],hat:i%3?'#5d6350':'#dbd4b1',skin:i%4?'#c4a37c':'#9b7a5d',bag:i%4===0})}
+const people=[];
+
+for(let i=0;i<27;i++){const upper=i%2===0,x=-730+seeded(i,11)*1430,y=upper?-175-seeded(i,8)*22:185+seeded(i,12)*38;if(Math.abs(x)<150)continue;people.push({x,y,phase:seeded(i,9)*TAU,travel:5+seeded(i,4)*10,coat:['#ff354f','#ffcf23','#22c5ff','#e546fa','#62ef39','#ff7b24'][i%6],hat:i%3?'#5d6350':'#dbd4b1',skin:i%4?'#c4a37c':'#9b7a5d',bag:i%4===0})}
 // Hand-placed street details: parked bicycles and scooters, balcony air
 // conditioners and painted parking bays make the city feel inhabited.
 function bicycle(x,y){
@@ -888,7 +901,19 @@ const scene={cars,people,riders,pigeons,pipes,rubble,particles,waterSources,stat
 for(const o of sortSceneObjects(collectSceneObjects(scene)))o.draw();ctx.globalAlpha=1;ctx.restore();drawCinematicAtmosphere();}
 function openHelp(){helpWasOpen=true;previousFocus=document.activeElement;$('instructions').classList.add('open');$('understood').focus()}
 function closeHelp(){helpWasOpen=false;$('instructions').classList.remove('open');if(previousFocus)previousFocus.focus()}
-$('launch').addEventListener('click',launch);$('again').addEventListener('click',()=>{newMatch();$('launch').focus()});$('power').addEventListener('input',e=>$('speedValue').textContent=e.target.value+' km/h');$('sound').addEventListener('click',toggleSound);$('help').addEventListener('click',openHelp);$('closeHelp').addEventListener('click',closeHelp);$('understood').addEventListener('click',closeHelp);
+$('launch').addEventListener('click',launch);
+
+$('again').addEventListener('click',()=>{newMatch();$('launch').focus()});
+
+$('power').addEventListener('input',e=>$('speedValue').textContent=e.target.value+' km/h');
+
+$('sound').addEventListener('click',toggleSound);
+
+$('help').addEventListener('click',openHelp);
+
+$('closeHelp').addEventListener('click',closeHelp);
+
+$('understood').addEventListener('click',closeHelp);
 document.addEventListener('keydown',e=>{if(!sessionStarted||sessionPaused){if(e.code==='Space'||e.code==='Enter'){e.preventDefault();enterSession()}return}if(portraitBlocked)return;if(e.key==='Escape'&&helpWasOpen){closeHelp();return}if(e.key==='Tab'){const modal=helpWasOpen?$('instructions'):state==='result'?$('result'):null;if(modal){const buttons=[...modal.querySelectorAll('button')],first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}return}if(e.target.matches('input,select')||helpWasOpen||e.repeat)return;if(e.code==='Space'){e.preventDefault();launch()}if(e.key.toLowerCase()==='r'){newMatch();$('launch').focus()}if(e.key.toLowerCase()==='m')toggleSound()});
 // Shared collision geometry is used by scenery and pedestrians, independently
 // of the screen projection, so drawings and physical positions stay in sync.
@@ -1043,7 +1068,9 @@ document.addEventListener('pointerdown',screenLaunch);
 
 let highScore=Math.round(record*3);
 try{const saved=Number(localStorage.getItem('impacto-high-score-v1'));if(Number.isFinite(saved)&&saved>0)highScore=Math.max(highScore,saved);if(highScore>0)localStorage.setItem('impacto-high-score-v1',String(highScore))}catch(e){}
-record=highScore;$('record').textContent=fmt(highScore);
+record=highScore;
+
+$('record').textContent=fmt(highScore);
 function saveHighScore(total){
   if(total<=highScore)return;
   highScore=Math.round(total);
@@ -1880,7 +1907,9 @@ function renderSecurityReplay(){
     for(let i=0;i<scenery.length;i++)scenery[i].destroyed=liveDestroyed[i];
   }
 }
-$('cameraReplay').addEventListener('click',toggleSecurityReplay);$('continueCrash').addEventListener('click',continueAfterCrash);
+$('cameraReplay').addEventListener('click',toggleSecurityReplay);
+
+$('continueCrash').addEventListener('click',continueAfterCrash);
 
 let stationaryTime=0;
 function brakeAccidentVehicle(c,dt){
@@ -1938,12 +1967,7 @@ function driveQueuedArrival(c,dt){
   if(Math.hypot(c.vx,c.vy)<1){c.vx=0;c.vy=0;c.omega=0;return}
   if(Math.hypot(c.vx,c.vy)>12){const desired=Math.atan2(c.vy,c.vx),delta=Math.atan2(Math.sin(desired-c.angle),Math.cos(desired-c.angle));c.angle+=delta*Math.min(1,dt*4)}
 }
-function arrivalQueuesFull(){
-  return [-96,-32,32,96].every(lane=>{
-    const x=lane<0?-1120:1120;
-    return cars.some(c=>!c.player&&Math.abs(c.y-lane)<40&&Math.abs(c.x-x)<180&&Math.hypot(c.vx,c.vy)<1);
-  });
-}
+
 function snapshotRubblePiece(r){
   if(!r.replayStatic&&r.z===0&&Math.hypot(r.vx,r.vy)<.2&&Math.abs(r.vz)<1){r.vx=0;r.vy=0;r.vz=0;r.replayStatic=plainRecord(r)}
   return r.replayStatic||plainRecord(r);
@@ -2941,23 +2965,6 @@ function lowBeamClearDistance(origin,dx,dy,maxDistance,owner,vehicles){
   for(const s of scenery){if(s.destroyed||s.groundOnly)continue;for(const b of s.colliders||[sceneBounds.get(s)])if(b)test({x:b.x+b.w/2,y:b.y+b.d/2,l:b.w,w:b.d,angle:0},b.zMin||0,b.zMax??s.h)}
   return distance;
 }
-function drawVehicleLowBeams(scene){
-  if(!SUN.night)return;
-  let boundary=[[-830,-470,.7],[830,-470,.7],[830,510,.7],[-830,510,.7]];if(replayView)boundary=clipSecurityPolygon(boundary);if(boundary.length<3)return;
-  ctx.save();ctx.beginPath();boundary.forEach((point,i)=>{const p=project(...point);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.closePath();ctx.clip();
-  for(const c of scene.cars){
-    if(c.exploded||c.cargo||c.fallen||c.rollover||(c.z||0)>10||Math.abs(c.x)>=845||c.y<=-490||c.y>=530)continue;
-    const dx=Math.cos(c.angle),dy=Math.sin(c.angle),layout=vehicleLightLayout(c);
-    for(const lamp of layout.front){
-      const origin=carPoint(lamp.model,lamp.u+2,lamp.v,0),length=lowBeamClearDistance(origin,dx,dy,c.kind==='moto'?72:92,c,scene.cars);if(length<3)continue;
-      const point=(u,v)=>[origin[0]+dx*u-dy*v,origin[1]+dy*u+dx*v,.75],start=project(...point(0,0)),end=project(...point(length,0));
-      const width=3+length*.16;let points=[point(0,-2),point(length,-width),point(length,width),point(0,2)];if(replayView)points=clipSecurityPolygon(points);if(points.length<3)continue;
-      ctx.save();ctx.globalCompositeOperation='screen';const gradient=ctx.createLinearGradient(start.x,start.y,end.x,end.y);gradient.addColorStop(0,'#fff0b42b');gradient.addColorStop(.35,'#fff0b43d');gradient.addColorStop(.78,'#ffecc215');gradient.addColorStop(1,'#ffecc200');ctx.fillStyle=gradient;
-      ctx.beginPath();points.forEach((point,i)=>{const p=project(...point);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.closePath();ctx.fill();ctx.restore();
-    }
-  }
-  ctx.restore();
-}
 
 // Presentation only. All detail is seeded from coordinates, never from the
 // simulation's random stream. Geometry, colliders and world state are untouched.
@@ -2977,7 +2984,9 @@ function drawFinishedVehicle(c){
   }
   ctx.drawImage(cached.image,p.x+cached.dx,p.y+cached.dy,cached.width,cached.height);
 }
-const asphaltFinishes=new Map(),grainPatterns=new WeakMap();let finishGrainTile=null;
+const asphaltFinishes=new Map(),grainPatterns=new WeakMap();
+
+let finishGrainTile=null;
 function drawRoadMaterial(){
   if(replayView)return;
   const asphaltKey=SUN.key+'|'+(activeMap===1?'cathedral':'original');let image=asphaltFinishes.get(asphaltKey);
@@ -3170,7 +3179,6 @@ function drawCCTVPresentation(frame){
   drawCCTVLargeOSD(frame);
 }
 
-
 function cctvPointInsideMap(p){return mapPointInside(p.x,p.y)}
 function cctvVisibleScene(frame){
   // Filter world positions, not the projected ground silhouette: tall buildings,
@@ -3296,7 +3304,7 @@ function startStationDemolitionSmoke(s){
   if(stationFires.some(f=>f.stationIndex===scenery.indexOf(s)))return;
   const source={x:s.x+s.w*.48,y:s.y+35,stationIndex:scenery.indexOf(s),bornAt:worldTime,smokeOnly:true,demolished:true,exploded:false,sootClock:0,seed:seeded(s.x,s.y)*TAU};stationFires.push(source);emitStationBlackSmoke(source,14);
 }
-function igniteGasStation(s,c){if(!s.destroyed)destroyScenery(s,c,Math.max(20,Math.hypot(c.vx||0,c.vy||0)))}
+
 function emitStationBlackSmoke(source,count){
   for(let i=0;i<count;i++){const life=rand(3.5,5.5);particles.push({x:source.x+rand(-25,25),y:source.y+rand(-18,18),z:rand(10,30),vx:rand(-10,12),vy:rand(-9,9),vz:rand(48,78),life,max:life,size:rand(17,28),color:i%2?'#15191e':'#23282d',type:'smoke',soot:true})}
 }
@@ -3359,13 +3367,27 @@ let sceneryGeometryCapture=null,groundedLayerEpoch='',groundedLayerPixels=0;
 const groundedGeometry=new WeakMap(),groundedLayerSprites=new Map();
 function groundedTreeHeight(x,y,size){return[95,110,104,103,115,92,25][Math.floor(seeded(x,y)*7)]*size}
 function captureSceneryPrimitive(bounds,draw,kind='detail'){sceneryGeometryCapture.push({bounds,draw,kind});}
-const groundedRawPoly=poly;poly=function(points,color,stroke){if(sceneryGeometryCapture){captureSceneryPrimitive(renderBounds(points),()=>groundedRawPoly(points,color,stroke));return}groundedRawPoly(points,color,stroke)};
-const groundedRawLine=line;line=function(a,b,color,width=1){if(sceneryGeometryCapture){const bounds=renderBounds([a,b]);for(const axis of ['X','Y','Z']){bounds['min'+axis]-=width/2;bounds['max'+axis]+=width/2}captureSceneryPrimitive(bounds,()=>groundedRawLine(a,b,color,width));return}groundedRawLine(a,b,color,width)};
-const groundedRawBox=box;box=function(x,y,w,d,h,color,side,front,z=0){if(sceneryGeometryCapture){captureSceneryPrimitive(solidRenderBounds(x,y,w,d,z,h),()=>groundedRawBox(x,y,w,d,h,color,side,front,z),'trunk');return}groundedRawBox(x,y,w,d,h,color,side,front,z)};
-const groundedRawPrism=prism;prism=function(points,z,h,top,side,front){if(sceneryGeometryCapture){const bounds=renderBounds(points.flatMap(p=>[[p[0],p[1],z],[p[0],p[1],z+h]]));captureSceneryPrimitive(bounds,()=>groundedRawPrism(points,z,h,top,side,front));return}groundedRawPrism(points,z,h,top,side,front)};
-const groundedRawSphere=sphere;sphere=function(x,y,z,r,color,squash=1){if(sceneryGeometryCapture){captureSceneryPrimitive(solidRenderBounds(x-r,y-r,r*2,r*2,z-r*squash,r*2*squash),()=>groundedRawSphere(x,y,z,r,color,squash));return}groundedRawSphere(x,y,z,r,color,squash)};
-const groundedRawCrown=leafCrown;leafCrown=function(x,y,z,r,color,seed=0){if(sceneryGeometryCapture){captureSceneryPrimitive(solidRenderBounds(x-r*1.25,y-r*1.25,r*2.5,r*2.5,z-r*1.2,r*2.4),()=>groundedRawCrown(x,y,z,r,color,seed));return}groundedRawCrown(x,y,z,r,color,seed)};
-const groundedRawText=faceText;faceText=function(text,x,y,z,size,color,side='y'){if(sceneryGeometryCapture){const width=text.length*size*.7,bounds=side==='y'?solidRenderBounds(x-width/2,y-.2,width,.4,z,size*1.4):solidRenderBounds(x-.2,y-width/2,.4,width,z,size*1.4);captureSceneryPrimitive(bounds,()=>groundedRawText(text,x,y,z,size,color,side));return}groundedRawText(text,x,y,z,size,color,side)};
+const groundedRawPoly=poly;
+
+poly=function(points,color,stroke){if(sceneryGeometryCapture){captureSceneryPrimitive(renderBounds(points),()=>groundedRawPoly(points,color,stroke));return}groundedRawPoly(points,color,stroke)};
+const groundedRawLine=line;
+
+line=function(a,b,color,width=1){if(sceneryGeometryCapture){const bounds=renderBounds([a,b]);for(const axis of ['X','Y','Z']){bounds['min'+axis]-=width/2;bounds['max'+axis]+=width/2}captureSceneryPrimitive(bounds,()=>groundedRawLine(a,b,color,width));return}groundedRawLine(a,b,color,width)};
+const groundedRawBox=box;
+
+box=function(x,y,w,d,h,color,side,front,z=0){if(sceneryGeometryCapture){captureSceneryPrimitive(solidRenderBounds(x,y,w,d,z,h),()=>groundedRawBox(x,y,w,d,h,color,side,front,z),'trunk');return}groundedRawBox(x,y,w,d,h,color,side,front,z)};
+const groundedRawPrism=prism;
+
+prism=function(points,z,h,top,side,front){if(sceneryGeometryCapture){const bounds=renderBounds(points.flatMap(p=>[[p[0],p[1],z],[p[0],p[1],z+h]]));captureSceneryPrimitive(bounds,()=>groundedRawPrism(points,z,h,top,side,front));return}groundedRawPrism(points,z,h,top,side,front)};
+const groundedRawSphere=sphere;
+
+sphere=function(x,y,z,r,color,squash=1){if(sceneryGeometryCapture){captureSceneryPrimitive(solidRenderBounds(x-r,y-r,r*2,r*2,z-r*squash,r*2*squash),()=>groundedRawSphere(x,y,z,r,color,squash));return}groundedRawSphere(x,y,z,r,color,squash)};
+const groundedRawCrown=leafCrown;
+
+leafCrown=function(x,y,z,r,color,seed=0){if(sceneryGeometryCapture){captureSceneryPrimitive(solidRenderBounds(x-r*1.25,y-r*1.25,r*2.5,r*2.5,z-r*1.2,r*2.4),()=>groundedRawCrown(x,y,z,r,color,seed));return}groundedRawCrown(x,y,z,r,color,seed)};
+const groundedRawText=faceText;
+
+faceText=function(text,x,y,z,size,color,side='y'){if(sceneryGeometryCapture){const width=text.length*size*.7,bounds=side==='y'?solidRenderBounds(x-width/2,y-.2,width,.4,z,size*1.4):solidRenderBounds(x-.2,y-width/2,.4,width,z,size*1.4);captureSceneryPrimitive(bounds,()=>groundedRawText(text,x,y,z,size,color,side));return}groundedRawText(text,x,y,z,size,color,side)};
 function sceneryRenderLayers(s){
   let parts=groundedGeometry.get(s);if(parts)return parts;
   const previous=sceneryGeometryCapture;sceneryGeometryCapture=[];
@@ -3450,11 +3472,7 @@ function stabilizeGameViewport(){
   requestAnimationFrame(()=>{syncGameViewport();requestAnimationFrame(syncGameViewport)});
   for(const delay of [80,220,450,900])viewportTimers.push(setTimeout(syncGameViewport,delay));
 }
-function mobileViewportFits(){
-  const v=readGameViewport(),shell=document.querySelector?.('.shell');if(!shell)return true;
-  const r=shell.getBoundingClientRect(),right=r.right??r.left+r.width,bottom=r.bottom??r.top+r.height;
-  return Math.abs(r.width-v.width)<2&&Math.abs(r.height-v.height)<2&&r.left>=v.x-2&&r.top>=v.y-2&&right<=v.x+v.width+2&&bottom<=v.y+v.height+2;
-}
+
 function installViewportGuards(){
   viewportReady=true;stabilizeGameViewport();
   window.addEventListener('resize',stabilizeGameViewport);
@@ -3644,13 +3662,27 @@ function emitSeaSplash(c){
 let mapElevation=0;
 function withMapElevation(z,draw){const old=mapElevation;mapElevation=z;try{return draw()}finally{mapElevation=old}}
 function elevatedCall(fn,args){const old=mapElevation;mapElevation=0;try{return fn(...args)}finally{mapElevation=old}}
-const mapPoly=poly;poly=function(points,...args){return elevatedCall(mapPoly,[mapElevation?points.map(p=>[p[0],p[1],(p[2]||0)+mapElevation]):points,...args])};
-const mapLine=line;line=function(a,b,...args){const z=mapElevation;return elevatedCall(mapLine,[z?[a[0],a[1],a[2]+z]:a,z?[b[0],b[1],b[2]+z]:b,...args])};
-const mapBox=box;box=function(x,y,w,d,h,color,side,front,z=0){return elevatedCall(mapBox,[x,y,w,d,h,color,side,front,z+mapElevation])};
-const mapPrism=prism;prism=function(points,z,h,...args){return elevatedCall(mapPrism,[points,z+mapElevation,h,...args])};
-const mapSphere=sphere;sphere=function(x,y,z,...args){return elevatedCall(mapSphere,[x,y,z+mapElevation,...args])};
-const mapCrown=leafCrown;leafCrown=function(x,y,z,...args){return elevatedCall(mapCrown,[x,y,z+mapElevation,...args])};
-const mapText=faceText;faceText=function(text,x,y,z,...args){return elevatedCall(mapText,[text,x,y,z+mapElevation,...args])};
+const mapPoly=poly;
+
+poly=function(points,...args){return elevatedCall(mapPoly,[mapElevation?points.map(p=>[p[0],p[1],(p[2]||0)+mapElevation]):points,...args])};
+const mapLine=line;
+
+line=function(a,b,...args){const z=mapElevation;return elevatedCall(mapLine,[z?[a[0],a[1],a[2]+z]:a,z?[b[0],b[1],b[2]+z]:b,...args])};
+const mapBox=box;
+
+box=function(x,y,w,d,h,color,side,front,z=0){return elevatedCall(mapBox,[x,y,w,d,h,color,side,front,z+mapElevation])};
+const mapPrism=prism;
+
+prism=function(points,z,h,...args){return elevatedCall(mapPrism,[points,z+mapElevation,h,...args])};
+const mapSphere=sphere;
+
+sphere=function(x,y,z,...args){return elevatedCall(mapSphere,[x,y,z+mapElevation,...args])};
+const mapCrown=leafCrown;
+
+leafCrown=function(x,y,z,...args){return elevatedCall(mapCrown,[x,y,z+mapElevation,...args])};
+const mapText=faceText;
+
+faceText=function(text,x,y,z,...args){return elevatedCall(mapText,[text,x,y,z+mapElevation,...args])};
 function drawStationRails(){
   groundRect(-830,-260,1660,44,'#8b8e7c',.4);
   for(let x=-825;x<830;x+=24)box(x,-255,6,34,2,'#77715f','#5b6058','#62675a');
@@ -3694,7 +3726,9 @@ function drawCoastSurf(x,seed){
   }
   ctx.restore();
 }
-const originalMapObjects=collectSceneObjects;collectSceneObjects=function(scene){
+const originalMapObjects=collectSceneObjects;
+
+collectSceneObjects=function(scene){
   const objects=originalMapObjects(scene);
   if(activeMap===4)for(let i=0;i<29;i++){const x=-820+i*56,y=coastRoadY(x)+302,bounds=solidRenderBounds(x-3,y-35,52,65,-147,37),depth=sceneObjectBoundsDepth(bounds);if(!replayView||depth>35)objects.push({bounds,depth,draw:()=>drawCoastSurf(x,i),fragment:true})}
   return objects;
@@ -3728,13 +3762,27 @@ function drawTram(c){
   }
   carBox(c,-6,-12,12,24,21,25,'#697e7c','#4d6163','#5d7170');
 }
-const originalMapCarDraw=drawCar;drawCar=function(c){if(c.sunk){drawSeaVehicle(c);return;}if(c.rock){drawLandslideRock(c);return}if(c.tram){drawTram(c);return}originalMapCarDraw(c)};
-const originalMapFinish=drawVehicleFinish;drawVehicleFinish=function(c){if(!c.rock&&!c.tram&&!c.sunk)originalMapFinish(c)};
-const originalMapVehicleLights=drawVehicleNightLights;drawVehicleNightLights=function(c){if(!c.rock&&!c.sunk)originalMapVehicleLights(c)};
-const originalMapBrake=brakeAccidentVehicle;brakeAccidentVehicle=function(c,dt){if(c.rock||c.offCliff||c.tram&&!c.derailed)return;originalMapBrake(c,dt/stoppingTimeFactor(c))};
-const originalSafeTraffic=driveSafeTraffic;driveSafeTraffic=function(dt){if(activeMap!==4)originalSafeTraffic(dt)};
-const originalWreckTraffic=driveAroundWrecks;driveAroundWrecks=function(dt){if(activeMap!==4)originalWreckTraffic(dt)};
-const originalMapPersonMove=movePanickedPerson;movePanickedPerson=function(p,dt){
+const originalMapCarDraw=drawCar;
+
+drawCar=function(c){if(c.sunk){drawSeaVehicle(c);return;}if(c.rock){drawLandslideRock(c);return}if(c.tram){drawTram(c);return}originalMapCarDraw(c)};
+const originalMapFinish=drawVehicleFinish;
+
+drawVehicleFinish=function(c){if(!c.rock&&!c.tram&&!c.sunk)originalMapFinish(c)};
+const originalMapVehicleLights=drawVehicleNightLights;
+
+drawVehicleNightLights=function(c){if(!c.rock&&!c.sunk)originalMapVehicleLights(c)};
+const originalMapBrake=brakeAccidentVehicle;
+
+brakeAccidentVehicle=function(c,dt){if(c.rock||c.offCliff||c.tram&&!c.derailed)return;originalMapBrake(c,dt/stoppingTimeFactor(c))};
+const originalSafeTraffic=driveSafeTraffic;
+
+driveSafeTraffic=function(dt){if(activeMap!==4)originalSafeTraffic(dt)};
+const originalWreckTraffic=driveAroundWrecks;
+
+driveAroundWrecks=function(dt){if(activeMap!==4)originalWreckTraffic(dt)};
+const originalMapPersonMove=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){
   if(p.bridgeWalker){
     const bridge=scenery.find(s=>s.category==='footbridge');
     if(bridge&&!bridge.destroyed){p.y+=p.dir*p.speed*dt;if(Math.abs(p.y)>169){p.y=clamp(p.y,-169,169);p.dir*=-1}p.x=bridgeX;p.z=144;p.phase=(p.phase||0)+dt*6;p.angle=p.dir>0?Math.PI/2:-Math.PI/2;return}
@@ -3745,12 +3793,24 @@ const originalMapPersonMove=movePanickedPerson;movePanickedPerson=function(p,dt)
   }
   originalMapPersonMove(p,dt);if(activeMap===4){p.y=Math.min(p.y,coastRoadY(p.x)+143);p.z=coastHeight(p.x,p.y)}
 };
-const originalMapCastScenery=castScenerySunShadow;castScenerySunShadow=function(s){if(s.destroyed)return;if(s.elevation||s.category==='footbridge'||s.category==='mapStructure'||s.category==='coastWall'){s.f();return}originalMapCastScenery(s)};
-const originalMapSceneryBounds=sceneryRenderBounds;sceneryRenderBounds=function(s){if(s.elevation)return solidRenderBounds(s.x-43*s.treeSize,s.y-43*s.treeSize,86*s.treeSize,86*s.treeSize,s.elevation,s.h+20);return originalMapSceneryBounds(s)};
-const originalMapSceneryContact=sceneryVehicleContact;sceneryVehicleContact=function(s,c){if(c.waiting||c.offCliff||c.sunk)return null;return originalMapSceneryContact(s,c)};
-const originalMapObstacles=groundObstacles;groundObstacles=function(){const result=originalMapObstacles();if(activeMap===4)for(const s of scenery)if(s.elevation&&!s.destroyed)result.push(sceneBounds.get(s));return result};
-const originalMapDestruction=destroyScenery;destroyScenery=function(s,c,force){const start=rubble.length,wasDestroyed=s.destroyed;originalMapDestruction(s,c,force);if(activeMap===4&&s.elevation&&!wasDestroyed&&s.destroyed)for(let i=start;i<rubble.length;i++)rubble[i].z+=s.elevation};
-const originalMapDebris=emitDebris;emitDebris=function(x,y,...args){const start=particles.length;originalMapDebris(x,y,...args);if(activeMap===4){const z=coastReceiverHeight(x,y);for(let i=start;i<particles.length;i++)particles[i].z+=z}};
+const originalMapCastScenery=castScenerySunShadow;
+
+castScenerySunShadow=function(s){if(s.destroyed)return;if(s.elevation||s.category==='footbridge'||s.category==='mapStructure'||s.category==='coastWall'){s.f();return}originalMapCastScenery(s)};
+const originalMapSceneryBounds=sceneryRenderBounds;
+
+sceneryRenderBounds=function(s){if(s.elevation)return solidRenderBounds(s.x-43*s.treeSize,s.y-43*s.treeSize,86*s.treeSize,86*s.treeSize,s.elevation,s.h+20);return originalMapSceneryBounds(s)};
+const originalMapSceneryContact=sceneryVehicleContact;
+
+sceneryVehicleContact=function(s,c){if(c.waiting||c.offCliff||c.sunk)return null;return originalMapSceneryContact(s,c)};
+const originalMapObstacles=groundObstacles;
+
+groundObstacles=function(){const result=originalMapObstacles();if(activeMap===4)for(const s of scenery)if(s.elevation&&!s.destroyed)result.push(sceneBounds.get(s));return result};
+const originalMapDestruction=destroyScenery;
+
+destroyScenery=function(s,c,force){const start=rubble.length,wasDestroyed=s.destroyed;originalMapDestruction(s,c,force);if(activeMap===4&&s.elevation&&!wasDestroyed&&s.destroyed)for(let i=start;i<rubble.length;i++)rubble[i].z+=s.elevation};
+const originalMapDebris=emitDebris;
+
+emitDebris=function(x,y,...args){const start=particles.length;originalMapDebris(x,y,...args);if(activeMap===4){const z=coastReceiverHeight(x,y);for(let i=start;i<particles.length;i++)particles[i].z+=z}};
 // Sun shadows land on the actual hillside (or the sea), at all three hours.
 const flatMapShadowPoint=sunShadowPoint;
 sunShadowPoint=function(p){
@@ -3914,9 +3974,15 @@ let seaModelClip=false;
 function clipSeaFace(points){
   const out=[];for(let i=0;i<points.length;i++){const a=points[(i+points.length-1)%points.length],b=points[i],za=a[2]||0,zb=b[2]||0;if((za>=vehicleCoverLevel)!==(zb>=vehicleCoverLevel)){const t=(vehicleCoverLevel-za)/(zb-za);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,vehicleCoverLevel])}if(zb>=vehicleCoverLevel)out.push(b)}return out;
 }
-const seaRawPoly=poly;poly=function(points,...args){if(seaModelClip){points=clipSeaFace(points);if(points.length<3)return}seaRawPoly(points,...args)};
-const seaRawLine=line;line=function(a,b,...args){if(seaModelClip){if(a[2]<vehicleCoverLevel&&b[2]<vehicleCoverLevel)return;if((a[2]>=vehicleCoverLevel)!==(b[2]>=vehicleCoverLevel)){const t=(vehicleCoverLevel-a[2])/(b[2]-a[2]),p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,vehicleCoverLevel];if(a[2]<vehicleCoverLevel)a=p;else b=p}}seaRawLine(a,b,...args)};
-const seaRawEllipse=ellipse;ellipse=function(...args){if(!seaModelClip)seaRawEllipse(...args)};
+const seaRawPoly=poly;
+
+poly=function(points,...args){if(seaModelClip){points=clipSeaFace(points);if(points.length<3)return}seaRawPoly(points,...args)};
+const seaRawLine=line;
+
+line=function(a,b,...args){if(seaModelClip){if(a[2]<vehicleCoverLevel&&b[2]<vehicleCoverLevel)return;if((a[2]>=vehicleCoverLevel)!==(b[2]>=vehicleCoverLevel)){const t=(vehicleCoverLevel-a[2])/(b[2]-a[2]),p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,vehicleCoverLevel];if(a[2]<vehicleCoverLevel)a=p;else b=p}}seaRawLine(a,b,...args)};
+const seaRawEllipse=ellipse;
+
+ellipse=function(...args){if(!seaModelClip)seaRawEllipse(...args)};
 function drawSeaVehicle(c){
   const previous=seaModelClip;seaModelClip=true;try{if(c.rock)drawLandslideRock(c);else originalMapCarDraw(c)}finally{seaModelClip=previous}
   const radius=Math.max(c.l,c.w)*.54;for(let i=0;i<8;i++){const a=i/8*TAU,b=a+.28;line([c.x+Math.cos(a)*radius,c.y+Math.sin(a)*radius*.45,-144.7],[c.x+Math.cos(b)*radius,c.y+Math.sin(b)*radius*.45,-144.7],'#c7e8dd88',1.2)}
@@ -3935,24 +4001,42 @@ function drawPatrolHelicopter(){
   if(activeMap!==1){const lens=carPoint(c,15,0,-1);sphere(...lens,8,'#243e4a',1);line(lens,[lens[0],lens[1],lens[2]-10],'#4a686d',4);}
   if(SUN.night){glowAt(...carPoint(c,0,-13,14),10,'#ff6654',.8);glowAt(...carPoint(c,0,13,14),10,'#7bdb8b',.8);if(Math.sin(worldTime*6)>0)glowAt(...carPoint(c,-58,0,18),10,'#fff2c7',.7)}
 }
-const detailedMapObjects=collectSceneObjects;collectSceneObjects=function(scene){
+const detailedMapObjects=collectSceneObjects;
+
+collectSceneObjects=function(scene){
   const objects=detailedMapObjects(scene);
   for(const [a,b]of tramCouplers(scene.cars)){const points=[carPoint(a,-a.l/2,-17,9),carPoint(a,-a.l/2,17,57),carPoint(b,b.l/2,-17,9),carPoint(b,b.l/2,17,57)],bounds=renderBounds(points),depth=sceneObjectBoundsDepth(bounds);if(!replayView||depth>35)objects.push({bounds,depth,draw:()=>drawTramCoupler(a,b)})}
   if(activeMap===4&&!replayView){const bounds=patrolHelicopterBounds();objects.push({bounds,depth:sceneObjectBoundsDepth(bounds),draw:drawPatrolHelicopter})}
   return objects;
 };
-const beachPedestrian=pedestrian;pedestrian=function(p){if(p.bather)drawBeachVisitor(p);else beachPedestrian(p)};
-const beachPersonBounds=personRenderBounds;personRenderBounds=function(p){if(p.bather&&(p.sunbathing||p.rise<1))return solidRenderBounds(p.x-25,p.y-25,50,50,p.z,32);return beachPersonBounds(p)};
-const beachWalker=movePanickedPerson;movePanickedPerson=function(p,dt){if(p.bather){moveBeachVisitor(p,dt);return}beachWalker(p,dt)};
-const beachEscape=updatePedestrianEscapeProgress;updatePedestrianEscapeProgress=function(p,dt){if(!p.bather)beachEscape(p,dt)};
-const originalCoastInitializer=initializeMapRound;initializeMapRound=function(){originalCoastInitializer();tramSerial=0;configureMapCamera();if(activeMap===4)addBeachVisitors()};
-spawnTram=spawnArticulatedTram;derailTram=derailArticulatedTram;drawTram=drawRioTram;
-const otherVehicleLights=vehicleLightLayout;vehicleLightLayout=function(c){if(!c.tram)return otherVehicleLights(c);if(c.exploded||c.tramCabEnd===0)return{front:[],rear:[]};const lamps=[-10,10].map(v=>({model:c,u:(c.tramCabEnd||1)*55.4,v,z:18.5,width:2}));return{front:c.tramUnit===0?lamps:[],rear:c.tramUnit===3?lamps:[]}};
+const beachPedestrian=pedestrian;
+
+pedestrian=function(p){if(p.bather)drawBeachVisitor(p);else beachPedestrian(p)};
+const beachPersonBounds=personRenderBounds;
+
+personRenderBounds=function(p){if(p.bather&&(p.sunbathing||p.rise<1))return solidRenderBounds(p.x-25,p.y-25,50,50,p.z,32);return beachPersonBounds(p)};
+const beachWalker=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){if(p.bather){moveBeachVisitor(p,dt);return}beachWalker(p,dt)};
+const beachEscape=updatePedestrianEscapeProgress;
+
+updatePedestrianEscapeProgress=function(p,dt){if(!p.bather)beachEscape(p,dt)};
+const originalCoastInitializer=initializeMapRound;
+
+initializeMapRound=function(){originalCoastInitializer();tramSerial=0;configureMapCamera();if(activeMap===4)addBeachVisitors()};
+spawnTram=spawnArticulatedTram;
+
+derailTram=derailArticulatedTram;
+
+drawTram=drawRioTram;
+const otherVehicleLights=vehicleLightLayout;
+
+vehicleLightLayout=function(c){if(!c.tram)return otherVehicleLights(c);if(c.exploded||c.tramCabEnd===0)return{front:[],rear:[]};const lamps=[-10,10].map(v=>({model:c,u:(c.tramCabEnd||1)*55.4,v,z:18.5,width:2}));return{front:c.tramUnit===0?lamps:[],rear:c.tramUnit===3?lamps:[]}};
 
 // The playfield is a world-space footprint, independent of the camera, zoom,
 // elevation and time of day. Tall objects retain their complete vertical shape.
 const stageBounds=[null,[-830,830,-328,367],[-1260,935,-550,530],[-1100,1040,-650,650]];
-function playfieldBottom(){return stageBounds[activeMap][3]}
+
 function mapPointInside(x,y,pad=0){const [left,right,top,bottom]=stageBounds[activeMap];return Number.isFinite(x+y)&&x>=left+pad&&x<=right-pad&&y>=top+pad&&y<=bottom-pad}
 function mapBoundsInside(b,pad=0){return b&&mapPointInside(b.minX,b.minY,pad)&&mapPointInside(b.maxX,b.maxY,pad)}
 function mapVehicleVisible(c){if(activeMap===2&&!replayView)return c.x> -1044&&c.x<905&&Math.abs(c.y)<530;return mapBoundsInside(vehicleRenderBounds(c),12)}
@@ -3971,8 +4055,12 @@ function clipPlayfieldPolygon(points){
   }
   return out;
 }
-const boundedPoly=poly;poly=function(points,...args){points=clipPlayfieldPolygon(points);if(points.length>=3)boundedPoly(points,...args)};
-const boundedLine=line;line=function(a,b,color,width=1){
+const boundedPoly=poly;
+
+poly=function(points,...args){points=clipPlayfieldPolygon(points);if(points.length>=3)boundedPoly(points,...args)};
+const boundedLine=line;
+
+line=function(a,b,color,width=1){
   if(mapPointInside(a[0],a[1],width/2)&&mapPointInside(b[0],b[1],width/2)){boundedLine(a,b,color,width);return}
   let lo=0,hi=1;const dx=b[0]-a[0],dy=b[1]-a[1],margin=width/2;
   const [left,right,top,bottom]=stageBounds[activeMap];
@@ -3981,23 +4069,43 @@ const boundedLine=line;line=function(a,b,color,width=1){
   }
   const point=t=>[a[0]+dx*t,a[1]+dy*t,(a[2]||0)+((b[2]||0)-(a[2]||0))*t];boundedLine(point(lo),point(hi),color,width);
 };
-const boundedEllipse=ellipse;ellipse=function(x,y,rx,ry,...args){if(mapPointInside(x,y,Math.max(rx,ry)))boundedEllipse(x,y,rx,ry,...args)};
-const boundedSphere=sphere;sphere=function(x,y,z,r,...args){if(mapPointInside(x,y,r))boundedSphere(x,y,z,r,...args)};
-const boundedGlow=glowAt;glowAt=function(x,y,z,r,...args){if(mapPointInside(x,y,r))boundedGlow(x,y,z,r,...args)};
-const boundedFire=fireCloud;fireCloud=function(x,y,z,r,...args){if(mapPointInside(x,y,r))boundedFire(x,y,z,r,...args)};
-const boundedParticles=drawSceneParticle;drawSceneParticle=function(p){if(mapPointInside(p.x,p.y,p.size*2.2))boundedParticles(p)};
-const fullSceneCollection=collectSceneObjects;collectSceneObjects=function(scene){const [left,right,top,bottom]=stageBounds[activeMap];return fullSceneCollection(scene).filter(object=>{const b=object.bounds;return object.isScenery&&activeMap===1?b.maxX>=left&&b.minX<=right&&b.maxY>=top&&b.minY<=bottom:mapBoundsInside(b)})};
-const boundedContactShadow=drawContactOcclusion;drawContactOcclusion=function(scene){
+const boundedEllipse=ellipse;
+
+ellipse=function(x,y,rx,ry,...args){if(mapPointInside(x,y,Math.max(rx,ry)))boundedEllipse(x,y,rx,ry,...args)};
+const boundedSphere=sphere;
+
+sphere=function(x,y,z,r,...args){if(mapPointInside(x,y,r))boundedSphere(x,y,z,r,...args)};
+const boundedGlow=glowAt;
+
+glowAt=function(x,y,z,r,...args){if(mapPointInside(x,y,r))boundedGlow(x,y,z,r,...args)};
+const boundedFire=fireCloud;
+
+fireCloud=function(x,y,z,r,...args){if(mapPointInside(x,y,r))boundedFire(x,y,z,r,...args)};
+const boundedParticles=drawSceneParticle;
+
+drawSceneParticle=function(p){if(mapPointInside(p.x,p.y,p.size*2.2))boundedParticles(p)};
+const fullSceneCollection=collectSceneObjects;
+
+collectSceneObjects=function(scene){const [left,right,top,bottom]=stageBounds[activeMap];return fullSceneCollection(scene).filter(object=>{const b=object.bounds;return object.isScenery&&activeMap===1?b.maxX>=left&&b.minX<=right&&b.maxY>=top&&b.minY<=bottom:mapBoundsInside(b)})};
+const boundedContactShadow=drawContactOcclusion;
+
+drawContactOcclusion=function(scene){
   const height=activeMap===4?coastHeight:()=>0,[left,right,top,bottom]=stageBounds[activeMap],boundary=[[left,top,height(left,top)],[right,top,height(right,top)],[right,bottom,activeMap===4?-145:0],[left,bottom,activeMap===4?-145:0]];
   const clipped=replayView?clipSecurityPolygon(boundary):boundary;ctx.save();ctx.beginPath();clipped.forEach((p,i)=>{const q=project(...p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();ctx.clip();
   boundedContactShadow({...scene,cars:scene.cars.filter(mapVehicleVisible)});ctx.restore();
 };
-const boundedSunShadow=drawSunShadows;drawSunShadows=function(frame=null){
+const boundedSunShadow=drawSunShadows;
+
+drawSunShadows=function(frame=null){
   const source=frame||{cars,people,riders,pipes,wheels:looseWheels,cranes:fallenCranes.map(item=>({index:scenery.indexOf(item.s),tilt:item.tilt,direction:item.direction}))};
   boundedSunShadow({...source,cars:source.cars.filter(mapVehicleVisible),people:source.people.filter(p=>mapBoundsInside(personRenderBounds(p))),riders:source.riders.filter(p=>mapBoundsInside(personRenderBounds(p))),pipes:source.pipes.filter(p=>mapBoundsInside(pipeRenderBounds(p))),wheels:(source.wheels||[]).filter(w=>mapBoundsInside(looseWheelRenderBounds(w)))});
 };
-const boundedCCTVScene=cctvVisibleScene;cctvVisibleScene=function(frame){const visible=boundedCCTVScene(frame);visible.cars=frame.cars.filter(mapVehicleVisible);return visible};
-const boundedNightLights=drawNightGroundLights;drawNightGroundLights=function(scene){boundedNightLights({...scene,cars:scene.cars.filter(mapVehicleVisible),people:scene.people.filter(p=>mapBoundsInside(personRenderBounds(p))),riders:scene.riders.filter(p=>mapBoundsInside(personRenderBounds(p)))})};
+const boundedCCTVScene=cctvVisibleScene;
+
+cctvVisibleScene=function(frame){const visible=boundedCCTVScene(frame);visible.cars=frame.cars.filter(mapVehicleVisible);return visible};
+const boundedNightLights=drawNightGroundLights;
+
+drawNightGroundLights=function(scene){boundedNightLights({...scene,cars:scene.cars.filter(mapVehicleVisible),people:scene.people.filter(p=>mapBoundsInside(personRenderBounds(p))),riders:scene.riders.filter(p=>mapBoundsInside(personRenderBounds(p)))})};
 function drawGroundBlood(){
   ctx.save();ctx.globalAlpha=.88;
   for(const mark of bloodMarks){
@@ -4039,8 +4147,12 @@ function drawCoastTumblingBody(p){
   const skin=p.skin||'#ceaa85';line(point(-6,0,6),point(5,0,8),p.coat||'#e56d46',7);
   for(const side of [-1,1]){line(point(-6,side*2,5),point(-17,side*4,1),'#344059',3);line(point(4,side*4,8),point(-2,side*9,3),skin,2.7)}sphere(...point(13,0,8),4.5,skin,1.04);
 }
-const rollingPedestrian=pedestrian;pedestrian=function(p){if(p.fallen&&p.coastTumble)drawCoastTumblingBody(p);else rollingPedestrian(p)};
-const rollingBounds=personRenderBounds;personRenderBounds=function(p){if(p.fallen&&p.coastTumble){const k=p.dog?.8:1;return solidRenderBounds(p.x-27*k,p.y-27*k,54*k,54*k,p.z||0,45*k)};return rollingBounds(p)};
+const rollingPedestrian=pedestrian;
+
+pedestrian=function(p){if(p.fallen&&p.coastTumble)drawCoastTumblingBody(p);else rollingPedestrian(p)};
+const rollingBounds=personRenderBounds;
+
+personRenderBounds=function(p){if(p.fallen&&p.coastTumble){const k=p.dog?.8:1;return solidRenderBounds(p.x-27*k,p.y-27*k,54*k,54*k,p.z||0,45*k)};return rollingBounds(p)};
 function drawBeachUmbrella(s){
   const z=-138;box(s.x-1.3,s.y-1.3,2.6,2.6,39,'#b9a17a','#806c51','#9c8763',z);
   for(let i=0;i<10;i++){const a=i/10*TAU,b=(i+1)/10*TAU,p=[s.x+Math.cos(a)*22,s.y+Math.sin(a)*22,z+31],q=[s.x+Math.cos(b)*22,s.y+Math.sin(b)*22,z+31];poly([p,q,[s.x,s.y,z+42]],i%2?'#f4e5c0':s.color);line([s.x,s.y,z+39],p,'#d7ccaf',.65)}
@@ -4054,34 +4166,54 @@ function addBeachDetails(){
   }
   const x=-275;people.push({x,y:coastRoadY(x)+266,z:-137.5,angle:0,dir:1,fleeDir:1,speed:30,phase:0,coat:'#c78a4c',dog:true,beachDog:true});
 }
-const umbrellaLayers=sceneryRenderLayers,umbrellaLayerCache=new WeakMap();sceneryRenderLayers=function(s){
+const umbrellaLayers=sceneryRenderLayers,umbrellaLayerCache=new WeakMap();
+
+sceneryRenderLayers=function(s){
   const parts=umbrellaLayers(s);if(s.category!=='beachUmbrella')return parts;
   if(umbrellaLayerCache.has(s))return umbrellaLayerCache.get(s);
   const post=parts.filter(p=>p.bounds.minZ< -108),canopy=parts.filter(p=>p.bounds.minZ>=-108);
   const merge=list=>{const bounds={};for(const axis of ['X','Y','Z']){bounds['min'+axis]=Math.min(...list.map(p=>p.bounds['min'+axis]));bounds['max'+axis]=Math.max(...list.map(p=>p.bounds['max'+axis]))}return{bounds,draw:()=>{for(const p of list)p.draw()}}};
   const grouped=[post,canopy].filter(list=>list.length).map(merge);umbrellaLayerCache.set(s,grouped);return grouped;
 };
-const umbrellaShadow=castScenerySunShadow;castScenerySunShadow=function(s){if(s.category==='beachUmbrella'){if(!s.destroyed)s.f();return}umbrellaShadow(s)};
-const shorelineWalker=movePanickedPerson;movePanickedPerson=function(p,dt){
+const umbrellaShadow=castScenerySunShadow;
+
+castScenerySunShadow=function(s){if(s.category==='beachUmbrella'){if(!s.destroyed)s.f();return}umbrellaShadow(s)};
+const shorelineWalker=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){
   if(!p.beachDog){shorelineWalker(p,dt);return}
   p.running=firstCrashAt!==null;const speed=p.running?74:30;if(p.running&&!p.panic){p.panic=true;p.dir=p.x<slideX?-1:1}
   p.x+=p.dir*speed*dt/Math.hypot(1,coastRoadSlope(p.x));if(Math.abs(p.x)>765){p.x=clamp(p.x,-765,765);p.dir*=-1}
   p.y=coastRoadY(p.x)+267;p.z=-137.5;p.angle=Math.atan(coastRoadSlope(p.x))+(p.dir<0?Math.PI:0);p.phase+=speed*dt*.18;
 };
-const shorelineEscape=updatePedestrianEscapeProgress;updatePedestrianEscapeProgress=function(p,dt){if(!p.beachDog)shorelineEscape(p,dt)};
-const shorelineInitializer=initializeMapRound;initializeMapRound=function(){shorelineInitializer();if(activeMap===4)addBeachDetails()};
-const coastalSpeedSpawn=alignCoastalSpawn;alignCoastalSpawn=function(c,lane){coastalSpeedSpawn(c,lane);if(activeMap===4){c.cruise*=1.15;c.vx*=1.15;c.vy*=1.15}};
+const shorelineEscape=updatePedestrianEscapeProgress;
+
+updatePedestrianEscapeProgress=function(p,dt){if(!p.beachDog)shorelineEscape(p,dt)};
+const shorelineInitializer=initializeMapRound;
+
+initializeMapRound=function(){shorelineInitializer();if(activeMap===4)addBeachDetails()};
+const coastalSpeedSpawn=alignCoastalSpawn;
+
+alignCoastalSpawn=function(c,lane){coastalSpeedSpawn(c,lane);if(activeMap===4){c.cruise*=1.15;c.vx*=1.15;c.vy*=1.15}};
 
 // Reserve the complete tram corridor for trains until the first accident.
 let tramWalkwayOpened=false;
-const trackWalkObstacles=groundObstacles;groundObstacles=function(){const boxes=trackWalkObstacles();if(activeMap===2&&firstCrashAt===null)boxes.push({x:-830,y:-266,w:1660,d:56});return boxes};
+const trackWalkObstacles=groundObstacles;
+
+groundObstacles=function(){const boxes=trackWalkObstacles();if(activeMap===2&&firstCrashAt===null)boxes.push({x:-830,y:-266,w:1660,d:56});return boxes};
 function keepWalkerOffTramTrack(p){
   if(activeMap!==2||firstCrashAt!==null||p.fallen||p.bridgeWalker||(p.z||0)>45)return;
   if(p.y>-277&&p.y<-199){p.y=-182;p.homeY=-182;p.navPath=null;p.walkGoal=null;p.navRevision=-1}
 }
-const trackRoundSetup=initializeMapRound;initializeMapRound=function(){trackRoundSetup();tramWalkwayOpened=false;if(activeMap===2){navRevision++;navCache=null;for(const p of people)keepWalkerOffTramTrack(p)}};
-const trackWalking=movePanickedPerson;movePanickedPerson=function(p,dt){keepWalkerOffTramTrack(p);trackWalking(p,dt);keepWalkerOffTramTrack(p)};
-const trackMapMotion=updateMapBeforeMotion;updateMapBeforeMotion=function(dt){
+const trackRoundSetup=initializeMapRound;
+
+initializeMapRound=function(){trackRoundSetup();tramWalkwayOpened=false;if(activeMap===2){navRevision++;navCache=null;for(const p of people)keepWalkerOffTramTrack(p)}};
+const trackWalking=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){keepWalkerOffTramTrack(p);trackWalking(p,dt);keepWalkerOffTramTrack(p)};
+const trackMapMotion=updateMapBeforeMotion;
+
+updateMapBeforeMotion=function(dt){
   if(activeMap===2&&!tramWalkwayOpened&&firstCrashAt!==null){tramWalkwayOpened=true;navRevision++;navCache=null;for(const p of people){p.navRevision=-1;p.navPath=null;p.walkGoal=null}}
   trackMapMotion(dt);
 };
@@ -4182,9 +4314,13 @@ function drawFallenCarrierMesh(c){
   }
   faces.sort((a,b)=>replayView?b.depth-a.depth:a.depth-b.depth);for(const face of faces)poly(face.points,face.color);
 }
-const normalCarrierDraw=drawCarrier;drawCarrier=function(c){if(c.offCliff&&c.rollover)drawFallenCarrierMesh(c);else normalCarrierDraw(c)};
+const normalCarrierDraw=drawCarrier;
+
+drawCarrier=function(c){if(c.offCliff&&c.rollover)drawFallenCarrierMesh(c);else normalCarrierDraw(c)};
 // Beach pedestrians turn back before entering a stationary wreck's footprint.
-const wreckShoreWalking=movePanickedPerson;movePanickedPerson=function(p,dt){
+const wreckShoreWalking=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){
   const x=p.x,y=p.y;wreckShoreWalking(p,dt);if(!p.bather&&!p.beachDog||p.sunbathing||p.fallen)return;
   for(const c of cars)if(c.beached&&!c.rock){const proxy={...c,sunk:false,offCliff:false};if(!personContact(p,proxy))continue;p.x=x;p.y=y;if(p.beachDog)p.dir*=-1;else p.fleeDir*=-1;return}
 };
@@ -4195,7 +4331,9 @@ function coastalVehiclePose(c,x,lane=c.roadLane){
   const slope=coastRoadSlope(x),half=c.l*.5/Math.hypot(1,slope),front=coastRoadY(x+half),rear=coastRoadY(x-half);
   return{x,y:(front+rear)*.5+lane,slope:(front-rear)/(2*half),derivative:(coastRoadSlope(x+half)+coastRoadSlope(x-half))*.5};
 }
-const curvedSpawnAlignment=alignCoastalSpawn;alignCoastalSpawn=function(c,lane){
+const curvedSpawnAlignment=alignCoastalSpawn;
+
+alignCoastalSpawn=function(c,lane){
   curvedSpawnAlignment(c,lane);if(activeMap!==4)return;const pose=coastalVehiclePose(c,c.x,lane),norm=Math.hypot(1,pose.derivative),speed=c.cruise;
   c.y=pose.y;c.lane=c.y;c.angle=Math.atan(pose.slope)+(c.dir<0?Math.PI:0);c.vx=c.dir*speed/norm;c.vy=c.vx*pose.derivative;
 };
@@ -4247,8 +4385,12 @@ function prepareLooseDownhill(body,dt,wheel){
     body.rollover=true;body.roll=body.pipeSpin;body.rollLift=0;body.rollBaseW=11;
   }
 }
-const roadWheelUpdate=updateLooseWheels;updateLooseWheels=function(dt){if(activeMap===4)for(const w of looseWheels)prepareLooseDownhill(w,dt,true);roadWheelUpdate(dt)};
-const roadPipeUpdate=updatePipes;updatePipes=function(dt){
+const roadWheelUpdate=updateLooseWheels;
+
+updateLooseWheels=function(dt){if(activeMap===4)for(const w of looseWheels)prepareLooseDownhill(w,dt,true);roadWheelUpdate(dt)};
+const roadPipeUpdate=updatePipes;
+
+updatePipes=function(dt){
   if(activeMap===4)for(const p of pipes)prepareLooseDownhill(p,dt,false);roadPipeUpdate(dt);
   if(activeMap===4)for(const p of pipes){
     for(const c of cars)if(c.beached&&p.z-5.5<c.z+c.h&&p.z+5.5>c.z){
@@ -4274,7 +4416,9 @@ function beachLandingSurface(c){
   const sand=coastReceiverHeight(c.beachTargetX,coastRoadY(c.beachTargetX)+c.beachTargetOffset),support=beachPileSupport(c);
   return Math.min(Math.max(sand,support.height),c.cliffStartZ-1);
 }
-const singleBeachWreck=settleBeachWreck;settleBeachWreck=function(c){
+const singleBeachWreck=settleBeachWreck;
+
+settleBeachWreck=function(c){
   const support=beachPileSupport(c),start=particles.length;c.beachPileLevel=support.level;
   singleBeachWreck(c);
   if(Number.isFinite(support.height)){
@@ -4285,7 +4429,9 @@ const singleBeachWreck=settleBeachWreck;settleBeachWreck=function(c){
 };
 // A tank detonates once when it starts its tumble. The explosion is positioned
 // in 3D at the rolling tank, with the existing fuel-tanker blast strength.
-const beachFallStart=beginBeachFall;beginBeachFall=function(c){
+const beachFallStart=beginBeachFall;
+
+beginBeachFall=function(c){
   const started=!c.offCliff&&!c.sunk;beachFallStart(c);
   if(!started||!c.offCliff||c.kind!=='tanker'||c.exploded||state!=='running')return;
   const first=particles.length,effects=explosionEffects.length;c.cliffDetonation=true;c.burning=true;c.fuelArmed=true;c.fuelExplodeAt=elapsed;
@@ -4295,7 +4441,9 @@ const beachFallStart=beginBeachFall;beginBeachFall=function(c){
   for(let i=first;i<particles.length;i++)particles[i].z+=c.z||0;
   for(let i=effects;i<explosionEffects.length;i++)explosionEffects[i].baseZ=c.z||0;
 };
-const coastalGroundDemolition=destroyScenery;destroyScenery=function(s,c,force){const start=rubble.length,wasDestroyed=s.destroyed;coastalGroundDemolition(s,c,force);if(activeMap===4&&s.category==='beachUmbrella'&&!wasDestroyed&&s.destroyed)for(let i=start;i<rubble.length;i++)rubble[i].z+=coastReceiverHeight(s.x,s.y)};
+const coastalGroundDemolition=destroyScenery;
+
+destroyScenery=function(s,c,force){const start=rubble.length,wasDestroyed=s.destroyed;coastalGroundDemolition(s,c,force);if(activeMap===4&&s.category==='beachUmbrella'&&!wasDestroyed&&s.destroyed)for(let i=start;i<rubble.length;i++)rubble[i].z+=coastReceiverHeight(s.x,s.y)};
 
 // The cliff owns the complete motion of a falling or landed vehicle. In
 // particular, a beach wreck must never be clamped back to road height.
@@ -4347,32 +4495,54 @@ releaseFallingCarrier=function(c){
 };
 // Rigid attachment is evaluated through the parent's transform exactly once.
 // This keeps the four secured cars aligned while the whole carrier tumbles.
-const attachedCargoModel=carrierCargoModel;carrierCargoModel=function(c,i){const model=attachedCargoModel(c,i);if(c.rollover){model.carrierOwner=c;model.carrierLocalU=-78+(i%3)*51;model.carrierLocalZ=i>=3?57:20}return model};
-const attachedCarPoint=carPoint;carPoint=function(c,u,v,z=0){if(c.carrierOwner)return attachedCarPoint(c.carrierOwner,c.carrierLocalU+u,v,c.carrierLocalZ+z);return attachedCarPoint(c,u,v,z)};
+const attachedCargoModel=carrierCargoModel;
+
+carrierCargoModel=function(c,i){const model=attachedCargoModel(c,i);if(c.rollover){model.carrierOwner=c;model.carrierLocalU=-78+(i%3)*51;model.carrierLocalZ=i>=3?57:20}return model};
+const attachedCarPoint=carPoint;
+
+carPoint=function(c,u,v,z=0){if(c.carrierOwner)return attachedCarPoint(c.carrierOwner,c.carrierLocalU+u,v,c.carrierLocalZ+z);return attachedCarPoint(c,u,v,z)};
 let carrierMeshFaces=null,suspendedVehicleDrawing=false;
-const rigidCargoPoly=poly;poly=function(points,color,stroke){if(carrierMeshFaces){carrierMeshFaces.push({points,color,stroke,depth:meshFaceDepth(points)});return}rigidCargoPoly(points,color,stroke)};
-const fallingShadowEllipse=ellipse;ellipse=function(x,y,rx,ry,color,z=0){if(suspendedVehicleDrawing&&z===0)return;fallingShadowEllipse(x,y,rx,ry,color,z)};
-const carrierWithCargo=drawCarrier;drawCarrier=function(c){
+const rigidCargoPoly=poly;
+
+poly=function(points,color,stroke){if(carrierMeshFaces){carrierMeshFaces.push({points,color,stroke,depth:meshFaceDepth(points)});return}rigidCargoPoly(points,color,stroke)};
+const fallingShadowEllipse=ellipse;
+
+ellipse=function(x,y,rx,ry,color,z=0){if(suspendedVehicleDrawing&&z===0)return;fallingShadowEllipse(x,y,rx,ry,color,z)};
+const carrierWithCargo=drawCarrier;
+
+drawCarrier=function(c){
   if(!c.rollover){carrierWithCargo(c);return}
   const oldFaces=carrierMeshFaces,oldShadow=suspendedVehicleDrawing;let faces;carrierMeshFaces=[];suspendedVehicleDrawing=true;
   try{drawFallenCarrierMesh(c);if(!c.loadReleased)for(let i=0;i<6;i++)if(!((c.carrierReleasedMask||0)&(1<<i)))drawRolledCar(carrierCargoModel(c,i));faces=carrierMeshFaces}
   finally{carrierMeshFaces=oldFaces;suspendedVehicleDrawing=oldShadow}
   faces.sort((a,b)=>replayView?b.depth-a.depth:a.depth-b.depth);for(const f of faces)poly(f.points,f.color,f.stroke);
 };
-const suspendedCarDraw=drawCar;drawCar=function(c){const old=suspendedVehicleDrawing;if(c.offCliff||c.carrierOwner)suspendedVehicleDrawing=true;try{suspendedCarDraw(c)}finally{suspendedVehicleDrawing=old}};
-const completeFallPoint=carPoint;carPoint=function(c,u,v,z=0){
+const suspendedCarDraw=drawCar;
+
+drawCar=function(c){const old=suspendedVehicleDrawing;if(c.offCliff||c.carrierOwner)suspendedVehicleDrawing=true;try{suspendedCarDraw(c)}finally{suspendedVehicleDrawing=old}};
+const completeFallPoint=carPoint;
+
+carPoint=function(c,u,v,z=0){
   if(c.renderParent)return completeFallPoint(c.renderParent,(c.renderLocalU||0)+u,v,z);
   if(c.kind==='moto'&&c.offCliff)return completeFallPoint({...c,kind:'tumblingMoto',fallen:false},u,v,z);
   return completeFallPoint(c,u,v,z);
 };
-const uprightTrailerModel=trailerModel;trailerModel=function(c){const t=uprightTrailerModel(c);if(c.offCliff||c.rollover){t.renderParent=c;t.renderLocalU=-32;t.angle=c.angle}return t};
-const uprightCarLoft=carLoft;carLoft=function(c,...args){if(c.offCliff||c.rollover||c.renderParent?.offCliff||c.renderParent?.rollover||c.carrierOwner?.offCliff)tramBodyMesh(c,...args);else uprightCarLoft(c,...args)};
+const uprightTrailerModel=trailerModel;
+
+trailerModel=function(c){const t=uprightTrailerModel(c);if(c.offCliff||c.rollover){t.renderParent=c;t.renderLocalU=-32;t.angle=c.angle}return t};
+const uprightCarLoft=carLoft;
+
+carLoft=function(c,...args){if(c.offCliff||c.rollover||c.renderParent?.offCliff||c.renderParent?.rollover||c.carrierOwner?.offCliff)tramBodyMesh(c,...args);else uprightCarLoft(c,...args)};
 function drawFallenVehicleModel(c){if(c.kind==='mixer')drawMixer(c);else if(c.kind==='truck'||c.kind==='garbage')drawTruckAssembly(c,c.kind==='garbage');else originalMapCarDraw(c)}
-const detailedTumblingVehicle=drawCar;drawCar=function(c){
+const detailedTumblingVehicle=drawCar;
+
+drawCar=function(c){
   if(c.offCliff&&!c.sunk&&['mixer','garbage','truck'].includes(c.kind)){const old=suspendedVehicleDrawing;suspendedVehicleDrawing=true;try{drawFallenVehicleModel(c)}finally{suspendedVehicleDrawing=old}return}
   detailedTumblingVehicle(c);
 };
-const completeBeachFall=beginBeachFall;beginBeachFall=function(c){
+const completeBeachFall=beginBeachFall;
+
+beginBeachFall=function(c){
   const entering=!c.offCliff&&!c.sunk,vz=c.vz||0;completeBeachFall(c);
   if(!entering||!c.offCliff)return;c.fallVelocity=Math.min(vz,25);c.vz=0;
   if(c.kind==='moto'&&!c.fallen){const first=riders.length;ejectRider(c,Math.max(140,Math.hypot(c.vx,c.vy)));for(const p of riders.slice(first))p.z+=c.z||0}
@@ -4386,7 +4556,9 @@ function strikeBeachUmbrellas(c){
     for(const part of [{x:s.x,y:s.y,l:44,w:44,angle:0,z:-107,h:13},{x:s.x,y:s.y,l:4,w:4,angle:0,z:-138,h:39}])if(collision(body,part)){destroyScenery(s,c,Math.max(90,Math.abs(c.fallVelocity||0)*.65));break}
   }
 }
-const fallingMotion=updateCoastalFalls;updateCoastalFalls=function(dt){
+const fallingMotion=updateCoastalFalls;
+
+updateCoastalFalls=function(dt){
   fallingMotion(dt);
   for(const c of cars){
     if(c.offCliff||c.sunk){c.flash=Math.max(0,c.flash-dt);strikeBeachUmbrellas(c);
@@ -4394,12 +4566,11 @@ const fallingMotion=updateCoastalFalls;updateCoastalFalls=function(dt){
     }else if(!c.rock)constrainCoastalClimb(c);
   }
 };
-const landingRoundSetup=initializeMapRound;initializeMapRound=function(){landingRoundSetup();if(activeMap===4)for(const s of scenery)if(s.category==='beachUmbrella'){s.indestructible=false;s.colliders=[{x:s.x-2,y:s.y-2,w:4,d:4,zMin:-138,zMax:-99},{x:s.x-22,y:s.y-22,w:44,d:44,zMin:-107,zMax:-94}]}};
+const landingRoundSetup=initializeMapRound;
+
+initializeMapRound=function(){landingRoundSetup();if(activeMap===4)for(const s of scenery)if(s.category==='beachUmbrella'){s.indestructible=false;s.colliders=[{x:s.x-2,y:s.y-2,w:4,d:4,zMin:-138,zMax:-99},{x:s.x-22,y:s.y-22,w:44,d:44,zMin:-107,zMax:-94}]}};
 
 // Same-direction headways let the shorter timetable produce real extra trips.
-function activeTramTraffic(){return cars.filter(c=>c.tram&&!c.derailed&&Math.abs(c.x)<1250)}
-function canTramEnter(){return canEnterRigidTram()}
-function tramTrafficDirection(){return -1}
 
 // Small ambient birds follow coherent, bounded flock paths, independent of play.
 function createCoastalFlocks(){
@@ -4513,18 +4684,26 @@ function withSeaDebrisClip(body,draw){
   const previous=seaModelClip,level=vehicleCoverLevel;seaModelClip=true;vehicleCoverLevel=DEBRIS_SEA_LEVEL;
   try{draw()}finally{seaModelClip=previous;vehicleCoverLevel=level}
 }
-const dryRubbleDraw=drawRubble;drawRubble=function(r){withSeaDebrisClip(r,()=>dryRubbleDraw(r))};
-const dryWheelDraw=drawLooseWheel;drawLooseWheel=function(w){withSeaDebrisClip(w,()=>dryWheelDraw(w))};
+const dryRubbleDraw=drawRubble;
+
+drawRubble=function(r){withSeaDebrisClip(r,()=>dryRubbleDraw(r))};
+const dryWheelDraw=drawLooseWheel;
+
+drawLooseWheel=function(w){withSeaDebrisClip(w,()=>dryWheelDraw(w))};
 // The underlying tire integrator may sleep on dry ground. Keep submerged tires
 // out of its ground-clamping/collision paths so they cannot float or wake up.
-const beachWheelUpdate=updateLooseWheels;updateLooseWheels=function(dt){
+const beachWheelUpdate=updateLooseWheels;
+
+updateLooseWheels=function(dt){
   if(activeMap!==4){beachWheelUpdate(dt);return}
   const all=looseWheels,dry=[];
   for(const w of all){const support=looseWheelSupport(w);if(!updateSeaDebris(w,dt,support,support))dry.push(w)}
   looseWheels=dry;
   try{beachWheelUpdate(dt)}finally{looseWheels=all}
 };
-const dryDebrisParticle=drawSceneParticle;drawSceneParticle=function(p){
+const dryDebrisParticle=drawSceneParticle;
+
+drawSceneParticle=function(p){
   if(p.type==='debris'&&isCoastalWater(p.x,p.y)){
     const alpha=clamp((p.z+p.size-DEBRIS_SEA_LEVEL)/Math.max(1,p.size*2),0,1);if(alpha<=0)return;
     const previous=ctx.globalAlpha;ctx.globalAlpha*=alpha;try{dryDebrisParticle(p)}finally{ctx.globalAlpha=previous}return;
@@ -4534,7 +4713,9 @@ const dryDebrisParticle=drawSceneParticle;drawSceneParticle=function(p){
 
 function patrolHelicopterModel(){return{x:clamp(SECURITY_POLE.x,-658,658)+Math.sin(worldTime*.7)*7,y:clamp(SECURITY_POLE.y,-282,342)+Math.cos(worldTime*.6)*7,z:SECURITY_POLE.z+Math.sin(worldTime*1.3)*5,angle:Math.atan2(coastRoadY(slideX)-SECURITY_POLE.y,slideX-SECURITY_POLE.x)+Math.sin(worldTime*.48)*.012,hoverPitch:Math.sin(worldTime*.82+.6)*.020,hoverBank:Math.sin(worldTime*.95)*.025,h:54,helicopter:true}}
 function patrolHelicopterBounds(){const c=patrolHelicopterModel();return solidRenderBounds(c.x-164,c.y-164,328,328,c.z-18,102)}
-const unscaledHelicopterPoint=carPoint;carPoint=function(c,u,v,z=0){
+const unscaledHelicopterPoint=carPoint;
+
+carPoint=function(c,u,v,z=0){
   if(!c.helicopter)return unscaledHelicopterPoint(c,u,v,z);
   const bank=c.hoverBank||0,pitch=c.hoverPitch||0,side=v*2*Math.cos(bank)-z*2*Math.sin(bank),height=v*2*Math.sin(bank)+z*2*Math.cos(bank);
   return unscaledHelicopterPoint(c,u*2*Math.cos(pitch)+height*Math.sin(pitch),side,-u*2*Math.sin(pitch)+height*Math.cos(pitch));
@@ -4619,7 +4800,9 @@ drawRubble=function(r){
   entry.page.lastUse=++rubbleAtlasClock;
   ctx.drawImage(entry.page.image,entry.sx,entry.sy,entry.pixelWidth,entry.pixelHeight,anchor.x+entry.dx,anchor.y+entry.dy,entry.width,entry.height);
 };
-const renderWithoutDebrisCache=render;render=function(){prepareRubbleSprites();return renderWithoutDebrisCache()};
+const renderWithoutDebrisCache=render;
+
+render=function(){prepareRubbleSprites();return renderWithoutDebrisCache()};
 
 // Per-scenery vector commands retain the exact original shadow geometry.
 // Destruction recomposes the existing mask from those inexpensive paths, never
@@ -4681,7 +4864,9 @@ function heavyMeshFaces(c,draw){
   try{draw();faces=carrierMeshFaces}finally{carrierMeshFaces=previous}
   if(c.kind==='boxSemi')faces=sortBoxSemiFaces(faces);else faces.sort((a,b)=>replayView?b.depth-a.depth:a.depth-b.depth);for(const face of faces){if(face.draw)face.draw();else poly(face.points,face.color,face.stroke)}
 }
-const newHeavyLoft=carLoft;carLoft=function(c,...args){if(isNewHeavyVehicle(c))tramBodyMesh(c,...args);else newHeavyLoft(c,...args)};
+const newHeavyLoft=carLoft;
+
+carLoft=function(c,...args){if(isNewHeavyVehicle(c))tramBodyMesh(c,...args);else newHeavyLoft(c,...args)};
 function heavyBeam(c,a,b,width,depth,color){
   const length=Math.hypot(b[0]-a[0],b[2]-a[2]),nu=-(b[2]-a[2])/length*depth/2,nz=(b[0]-a[0])/length*depth/2;
   const vertices=[];for(const p of [a,b])for(const side of [-1,1])for(const edge of [-1,1])vertices.push([p[0]+nu*edge,p[1]+side*width/2,p[2]+nz*edge]);
@@ -4752,20 +4937,32 @@ function drawBoxSemi(c){
     heavyCab(c,86,color);carBox(c,62,-16,37,32,48,4,c.exploded?shade(color,1.18):cola?'#f0e8dd':shade(color,1.18),shade(color,.8),color);
   });
 }
-const beforeNewHeavyDraw=drawCar;drawCar=function(c){if(!c.sunk&&c.kind==='towTruck')drawTowTruck(c);else if(!c.sunk&&c.kind==='boxSemi')drawBoxSemi(c);else beforeNewHeavyDraw(c)};
-const beforeNewHeavyFall=drawFallenVehicleModel;drawFallenVehicleModel=function(c){if(c.kind==='towTruck')drawTowTruck(c);else if(c.kind==='boxSemi')drawBoxSemi(c);else beforeNewHeavyFall(c)};
-const beforeNewHeavyFinish=drawVehicleFinish;drawVehicleFinish=function(c){if(!isNewHeavyVehicle(c))beforeNewHeavyFinish(c)};
-const oldHeavyWheelSlots=vehicleWheelSlots;vehicleWheelSlots=function(c){
+const beforeNewHeavyDraw=drawCar;
+
+drawCar=function(c){if(!c.sunk&&c.kind==='towTruck')drawTowTruck(c);else if(!c.sunk&&c.kind==='boxSemi')drawBoxSemi(c);else beforeNewHeavyDraw(c)};
+const beforeNewHeavyFall=drawFallenVehicleModel;
+
+drawFallenVehicleModel=function(c){if(c.kind==='towTruck')drawTowTruck(c);else if(c.kind==='boxSemi')drawBoxSemi(c);else beforeNewHeavyFall(c)};
+const beforeNewHeavyFinish=drawVehicleFinish;
+
+drawVehicleFinish=function(c){if(!isNewHeavyVehicle(c))beforeNewHeavyFinish(c)};
+const oldHeavyWheelSlots=vehicleWheelSlots;
+
+vehicleWheelSlots=function(c){
   if(!isNewHeavyVehicle(c))return oldHeavyWheelSlots(c);
   const tow=c.kind==='towTruck';return(tow?[-54,-28,30,52]:[-95,-72,-49,58,98]).flatMap(u=>[-1,1].map(side=>({u,v:side*(tow?22:23),r:tow?9:u>50?10:9})));
 };
-const oldNewHeavyLights=vehicleLightLayout;vehicleLightLayout=function(c){
+const oldNewHeavyLights=vehicleLightLayout;
+
+vehicleLightLayout=function(c){
   if(!isNewHeavyVehicle(c))return oldNewHeavyLights(c);if(c.exploded)return{front:[],rear:[]};
   const tow=c.kind==='towTruck',front=tow?71:111,rear=tow?-71:-114,spacing=tow?15:17;
   return{front:[-spacing,spacing].map(v=>({model:c,u:front,v,z:19,width:2.5})),rear:[-spacing,spacing].map(v=>({model:c,u:rear,v,z:17,width:2.4}))};
 };
 function newHeavyShadowBox(c,u,v,l,w,z,h){const a=[[u,v,z],[u+l,v,z],[u+l,v+w,z],[u,v+w,z]],b=a.map(p=>[p[0],p[1],p[2]+h]);fillSunShadowPolygon(b.map(p=>carPoint(c,...p)));for(let i=0;i<4;i++)fillSunShadowPolygon([a[i],a[(i+1)%4],b[(i+1)%4],b[i]].map(p=>carPoint(c,...p)))}
-const oldNewHeavyShadow=castVehicleSunShadow;castVehicleSunShadow=function(c){
+const oldNewHeavyShadow=castVehicleSunShadow;
+
+castVehicleSunShadow=function(c){
   if(!isNewHeavyVehicle(c))return oldNewHeavyShadow(c);
   newHeavyShadowBox(c,-c.l/2,-20,c.l,40,10,8);
   if(c.kind==='boxSemi'){newHeavyShadowBox(c,-112,-22,156,44,22,58);newHeavyShadowBox(c,63,-21,46,42,18,34)}
@@ -4928,7 +5125,9 @@ destroyScenery=function(s,c,force){
   if(!s.destroyed&&!s.indestructible&&buildingDemolitionLimitReached(s)&&canDemolishBuilding(c)){igniteBuildingWindows(s);return}
   beforeLimitedDemolition(s,c,force);
 };
-const resetBeforeWindowFires=resetCity;resetCity=function(){resetBeforeWindowFires();for(const s of scenery){delete s.windowFireAt;delete s.windowFirePoints}};
+const resetBeforeWindowFires=resetCity;
+
+resetCity=function(){resetBeforeWindowFires();for(const s of scenery){delete s.windowFireAt;delete s.windowFirePoints}};
 function drawBuildingWindowFires(s){
   if(s.destroyed||!Number.isFinite(s.windowFireAt)||worldTime+1e-6<s.windowFireAt)return;
   ctx.save();
@@ -4945,15 +5144,21 @@ function drawBuildingWindowFires(s){
 }
 
 // These two heavy bodies settle on a side rather than balancing roof down.
-const beforeSideOnlyRollover=tryRollover;tryRollover=function(c,...args){
+const beforeSideOnlyRollover=tryRollover;
+
+tryRollover=function(c,...args){
   beforeSideOnlyRollover(c,...args);
   if(isNewHeavyVehicle(c)&&c.rollover&&!c.offCliff){c.rollTarget=(c.rollSign||1)*Math.PI/2;c.rollSpeed=Math.min(c.rollSpeed||4,5)}
 };
-const beforeSideOnlyRollUpdate=updateRollovers;updateRollovers=function(dt){
+const beforeSideOnlyRollUpdate=updateRollovers;
+
+updateRollovers=function(dt){
   beforeSideOnlyRollUpdate(dt);
   for(const c of cars)if(isNewHeavyVehicle(c)&&c.rollover&&!c.offCliff)c.rollLift=(c.rollBaseW||c.w)/2*Math.abs(Math.sin(c.roll))+c.h/2*Math.abs(Math.cos(c.roll))-c.h/2;
 };
-const beforeSideOnlyCliff=beginBeachFall;beginBeachFall=function(c){
+const beforeSideOnlyCliff=beginBeachFall;
+
+beginBeachFall=function(c){
   const entering=!c.offCliff&&!c.sunk;beforeSideOnlyCliff(c);
   if(entering&&c.offCliff&&isNewHeavyVehicle(c))c.beachTargetRoll-=c.cliffRollSign*Math.PI/2;
 };
@@ -4973,7 +5178,9 @@ function slowRockAgainstHeavy(rock,vehicle,closing){
   if(speed>0){rock.vx*=limit/speed;rock.vy=Math.max(0,rock.vy*limit/speed)}
   rock.vz=Math.min(rock.vz,10);
 }
-const beforeHeavyRockImpact=impact;impact=function(a,b,contact){
+const beforeHeavyRockImpact=impact;
+
+impact=function(a,b,contact){
   const closing=-((b.vx-a.vx)*contact.nx+(b.vy-a.vy)*contact.ny);
   beforeHeavyRockImpact(a,b,contact);
   if(activeMap===4&&state==='running'){slowRockAgainstHeavy(a,b,closing);slowRockAgainstHeavy(b,a,closing)}
@@ -5005,7 +5212,9 @@ function fleetWheel(c,u,v,r){
   }
   if(tramFaceVisible(c,u,v,r,0,side,0))for(const [radius,color,offset]of [[r,'#1d2a30',2.1],[r*.65,'#aab8bb',2.25],[r*.28,'#4c6875',2.4]])carPoly(c,Array.from({length:12},(_,i)=>[u+Math.cos(i/12*TAU)*radius,v+side*offset,r+Math.sin(i/12*TAU)*radius]),color);
 }
-const beforeFleetLoft=carLoft;carLoft=function(c,...args){if(c.carStyle)tramBodyMesh(c,...args);else beforeFleetLoft(c,...args)};
+const beforeFleetLoft=carLoft;
+
+carLoft=function(c,...args){if(c.carStyle)tramBodyMesh(c,...args);else beforeFleetLoft(c,...args)};
 function drawFleetCar(c){
   const l=c.l,w=c.rollBaseW||c.w,suv=c.carStyle==='suv',wedge=c.carStyle==='sportWedge',h=c.h,base=c.exploded?'#4d5654':c.flash>0?'#fff0c6':shade(c.color,1-c.damage/100*.24),glass='#223d4b';
   heavyMeshFaces(c,()=>{
@@ -5038,12 +5247,24 @@ function drawFleetCar(c){
     }
   });
 }
-const beforeFleetCarDraw=drawCar;drawCar=function(c){if(c.carStyle)drawFleetCar(c);else beforeFleetCarDraw(c)};
-const beforeFleetFallenDraw=drawFallenVehicleModel;drawFallenVehicleModel=function(c){if(c.carStyle)drawFleetCar(c);else beforeFleetFallenDraw(c)};
-const beforeFleetFinish=drawVehicleFinish;drawVehicleFinish=function(c){if(!c.carStyle)beforeFleetFinish(c)};
-const beforeFleetSlots=vehicleWheelSlots;vehicleWheelSlots=function(c){return c.carStyle?[-c.l*.31,c.l*.31].flatMap(u=>[-1,1].map(side=>({u,v:side*(c.rollBaseW||c.w)*.5,r:c.carStyle==='suv'?9:8}))):beforeFleetSlots(c)};
-const beforeFleetLights=vehicleLightLayout;vehicleLightLayout=function(c){if(!c.carStyle)return beforeFleetLights(c);if(c.exploded)return{front:[],rear:[]};const lamps=end=>[-1,1].map(side=>({model:c,u:end*c.l*.49,v:side*(c.rollBaseW||c.w)*.29,z:c.carStyle==='suv'?21:15,width:2.4}));return{front:lamps(1),rear:lamps(-1)}};
-const beforeFleetShadow=castVehicleSunShadow;castVehicleSunShadow=function(c){
+const beforeFleetCarDraw=drawCar;
+
+drawCar=function(c){if(c.carStyle)drawFleetCar(c);else beforeFleetCarDraw(c)};
+const beforeFleetFallenDraw=drawFallenVehicleModel;
+
+drawFallenVehicleModel=function(c){if(c.carStyle)drawFleetCar(c);else beforeFleetFallenDraw(c)};
+const beforeFleetFinish=drawVehicleFinish;
+
+drawVehicleFinish=function(c){if(!c.carStyle)beforeFleetFinish(c)};
+const beforeFleetSlots=vehicleWheelSlots;
+
+vehicleWheelSlots=function(c){return c.carStyle?[-c.l*.31,c.l*.31].flatMap(u=>[-1,1].map(side=>({u,v:side*(c.rollBaseW||c.w)*.5,r:c.carStyle==='suv'?9:8}))):beforeFleetSlots(c)};
+const beforeFleetLights=vehicleLightLayout;
+
+vehicleLightLayout=function(c){if(!c.carStyle)return beforeFleetLights(c);if(c.exploded)return{front:[],rear:[]};const lamps=end=>[-1,1].map(side=>({model:c,u:end*c.l*.49,v:side*(c.rollBaseW||c.w)*.29,z:c.carStyle==='suv'?21:15,width:2.4}));return{front:lamps(1),rear:lamps(-1)}};
+const beforeFleetShadow=castVehicleSunShadow;
+
+castVehicleSunShadow=function(c){
   if(!c.carStyle){beforeFleetShadow(c);return}
   const w=c.rollBaseW||c.w;
   const block=(u,v,l,d,z,h)=>{const low=[[u,v,z],[u+l,v,z],[u+l,v+d,z],[u,v+d,z]],high=low.map(p=>[p[0],p[1],p[2]+h]);fillSunShadowPolygon(high.map(p=>carPoint(c,...p)));for(let i=0;i<4;i++)fillSunShadowPolygon([low[i],low[(i+1)%4],high[(i+1)%4],high[i]].map(p=>carPoint(c,...p)))};
@@ -5064,7 +5285,9 @@ function helicopterLightContribution(x,y,z,nx,ny,nz){
   const dx=light.source[0]-x,dy=light.source[1]-y,dz=light.source[2]-z,length=Math.hypot(dx,dy,dz),facing=Math.max(0,(nx*dx+ny*dy+nz*dz)/length);
   return Math.pow(Math.max(0,1-distance/(light.radius*1.5)),1.1)*facing*.85;
 }
-const beforeSearchlightContribution=nightLampContribution;nightLampContribution=function(...args){return Math.min(1.4,beforeSearchlightContribution(...args)+helicopterLightContribution(...args))};
+const beforeSearchlightContribution=nightLampContribution;
+
+nightLampContribution=function(...args){return Math.min(1.4,beforeSearchlightContribution(...args)+helicopterLightContribution(...args))};
 function drawHelicopterSearchlightGround(){
   if(activeMap!==4||!SUN.night||shadowPass)return;
   const {target,radius}=helicopterSearchlight(),points=[];
@@ -5074,8 +5297,12 @@ function drawHelicopterSearchlightGround(){
   ctx.save();ctx.beginPath();clipped.forEach((p,i)=>{const q=project(...p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();ctx.clip();ctx.globalCompositeOperation='screen';ctx.translate(center.x,center.y);ctx.scale(rx,ry);
   const glow=ctx.createRadialGradient(0,0,0,0,0,1);glow.addColorStop(0,'#ebf5ff75');glow.addColorStop(.55,'#d4e9ff43');glow.addColorStop(1,'#bddeff00');ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
-const beforeSearchlightGround=drawNightGroundLights;drawNightGroundLights=function(scene){beforeSearchlightGround(scene);drawHelicopterSearchlightGround()};
-const beforeSearchlightHelicopter=drawPatrolHelicopter;drawPatrolHelicopter=function(){
+const beforeSearchlightGround=drawNightGroundLights;
+
+drawNightGroundLights=function(scene){beforeSearchlightGround(scene);drawHelicopterSearchlightGround()};
+const beforeSearchlightHelicopter=drawPatrolHelicopter;
+
+drawPatrolHelicopter=function(){
   beforeSearchlightHelicopter();if(activeMap!==4||!SUN.night||shadowPass)return;
   const {source,target,radius}=helicopterSearchlight(),axis=[target[0]-source[0],target[1]-source[1]],length=Math.hypot(...axis),side=[-axis[1]/length,axis[0]/length];
   const points=[source,[target[0]+side[0]*radius*.70,target[1]+side[1]*radius*.70,1],[target[0]-side[0]*radius*.70,target[1]-side[1]*radius*.70,1]],screen=points.map(p=>project(...p));
@@ -5085,7 +5312,9 @@ const beforeSearchlightHelicopter=drawPatrolHelicopter;drawPatrolHelicopter=func
 // Retain the recorded scenes themselves, without duplicating every snapshot.
 let newsReplayArchive=[],newsReplayChoice=-1,newsReplayClock=0,newsReplayIndex=0,newsReplayLastIndex=-1,newsReplayPaintAt=-Infinity;
 let newsReplayRendering=false;
-const beforeNewsMonitorOSD=drawCCTVLargeOSD;drawCCTVLargeOSD=function(frame){
+const beforeNewsMonitorOSD=drawCCTVLargeOSD;
+
+drawCCTVLargeOSD=function(frame){
   if(!newsReplayRendering){beforeNewsMonitorOSD(frame);return}
   const font=clamp(Math.min(W*.031,H*.08),9,16),pad=Math.max(6,W*.018),total=SUN.hour*3600+Math.floor(frame.time),time=[Math.floor(total/3600)%24,Math.floor(total/60)%60,total%60].map(n=>String(n).padStart(2,'0')).join(':'),last=replayFrames.at(-1).time;
   ctx.save();ctx.textBaseline='top';ctx.font='bold '+font+'px monospace';ctx.fillStyle='#04141bc9';ctx.fillRect(0,0,W,font+pad*2);ctx.fillRect(0,H-font-pad*2,W,font+pad*2);
@@ -5099,7 +5328,9 @@ function useReplayEnvironment(environment){
   scenery.splice(0,scenery.length,...environment.scenery);sceneBounds.clear();for(const [s,b]of environment.bounds)sceneBounds.set(s,b);
   Object.assign(SUN,environment.sun);Object.assign(SECURITY_POLE,environment.pole);Object.assign(cameraForward,environment.forward);Object.assign(cameraRight,environment.right);Object.assign(cameraUp,environment.up);
 }
-const beforeNewsArchiveFinish=finishLaunch;finishLaunch=function(...args){
+const beforeNewsArchiveFinish=finishLaunch;
+
+finishLaunch=function(...args){
   if(state!=='running'){beforeNewsArchiveFinish(...args);return}
   beforeNewsArchiveFinish(...args);
   newsReplayArchive[roundIndex-1]={environment:replayEnvironment(),frames:replayFrames,score,round:roundIndex};
@@ -5129,8 +5360,12 @@ function resetNewsReplays(){
   $('newsMonitorLabel').hidden=false;
   $('newsMonitorLabel').textContent='IMAGENS DO LOCAL · REPLAY';
 }
-const beforeNewsReplayMatch=newMatch;newMatch=function(){resetNewsReplays();beforeNewsReplayMatch()};
-const beforeNewsReplayPrepare=prepareNews;prepareNews=function(total){beforeNewsReplayPrepare(total);newsReplayChoice=-1;$('newsReplayCanvas').hidden=true;$('newsImage').hidden=false;$('newsMonitorLabel').hidden=false;$('newsMonitorLabel').textContent='IMAGENS DO LOCAL · REPLAY';updateNewsReplayButtons()};
+const beforeNewsReplayMatch=newMatch;
+
+newMatch=function(){resetNewsReplays();beforeNewsReplayMatch()};
+const beforeNewsReplayPrepare=prepareNews;
+
+prepareNews=function(total){beforeNewsReplayPrepare(total);newsReplayChoice=-1;$('newsReplayCanvas').hidden=true;$('newsImage').hidden=false;$('newsMonitorLabel').hidden=false;$('newsMonitorLabel').textContent='IMAGENS DO LOCAL · REPLAY';updateNewsReplayButtons()};
 function updateNewsReplay(dt){
   const entry=newsReplayArchive[newsReplayChoice];if(state!=='result'||!entry||sessionPaused||portraitBlocked||document.hidden||helpWasOpen)return;
   newsReplayClock=Math.min(newsReplayClock+dt,entry.frames[entry.frames.length-1].time);
@@ -5153,12 +5388,18 @@ function renderNewsReplay(){
     ({ctx,W,H,DPR,scale,ox,oy,replayFrames,replayIndex,replayClock,replayLastRender,replayLastPaintAt}=saved);
   }
 }
-const beforeNewsReplayUpdate=update;update=function(dt){beforeNewsReplayUpdate(dt);updateNewsReplay(dt)};
-const beforeNewsReplayRender=render;render=function(){if(state==='result'&&newsReplayChoice>=0)renderNewsReplay();else beforeNewsReplayRender()};
+const beforeNewsReplayUpdate=update;
+
+update=function(dt){beforeNewsReplayUpdate(dt);updateNewsReplay(dt)};
+const beforeNewsReplayRender=render;
+
+render=function(){if(state==='result'&&newsReplayChoice>=0)renderNewsReplay();else beforeNewsReplayRender()};
 for(let i=0;i<3;i++)$('newsReplay'+(i+1)).addEventListener('click',()=>selectNewsReplay(i));
 
 // A petrol station shares the same demolition allowance as an ordinary building.
-const beforeStationFireLayers=appendGroundedScenery;appendGroundedScenery=function(objects,s){
+const beforeStationFireLayers=appendGroundedScenery;
+
+appendGroundedScenery=function(objects,s){
   beforeStationFireLayers(objects,s);
   if(s.category!=='gasStation'||!Number.isFinite(s.windowFireAt)||worldTime<s.windowFireAt)return;
   for(const p of s.windowFirePoints){
@@ -5182,7 +5423,9 @@ function startBridgeFall(s,c,force){
   // A few chips mark the failed support. The elevated span remains whole.
   for(let i=0;i<6;i++)rubble.push({x:center+rand(-12,12),y:hitSide*181+rand(-8,8),z:rand(4,30),vx:rand(-25,25),vy:rand(-20,20),vz:rand(20,50),size:rand(3,6),angle:rand(0,TAU),color:'#9ca8a0',bridgeSupportChip:true});
 }
-const beforeWholeBridgeDestroy=destroyScenery;destroyScenery=function(s,c,force){
+const beforeWholeBridgeDestroy=destroyScenery;
+
+destroyScenery=function(s,c,force){
   const wasDestroyed=s.destroyed;beforeWholeBridgeDestroy(s,c,force);
   if(!wasDestroyed&&s.destroyed&&s.category==='footbridge')startBridgeFall(s,c,force);
 };
@@ -5220,9 +5463,15 @@ function updateBridgeChunks(dt){
     if(r.z<.1){r.bridgePitch+=(Math.round(r.bridgePitch/(Math.PI/2))*Math.PI/2-r.bridgePitch)*Math.min(1,dt*10);r.bridgeRoll+=(Math.round(r.bridgeRoll/(Math.PI/2))*Math.PI/2-r.bridgeRoll)*Math.min(1,dt*10)}
   }
 }
-const beforeBridgeFallUpdate=updateCity;updateCity=function(dt){updateBridgeFalls(dt);beforeBridgeFallUpdate(dt);updateBridgeChunks(dt)};
-const beforeBridgeReset=resetCity;resetCity=function(){bridgeFalls=[];beforeBridgeReset()};
-const beforeBridgeCompletion=updateAccidentCompletion;updateAccidentCompletion=function(dt){if(bridgeFalls.some(item=>!item.shattered)){stationaryTime=0;return}beforeBridgeCompletion(dt)};
+const beforeBridgeFallUpdate=updateCity;
+
+updateCity=function(dt){updateBridgeFalls(dt);beforeBridgeFallUpdate(dt);updateBridgeChunks(dt)};
+const beforeBridgeReset=resetCity;
+
+resetCity=function(){bridgeFalls=[];beforeBridgeReset()};
+const beforeBridgeCompletion=updateAccidentCompletion;
+
+updateAccidentCompletion=function(dt){if(bridgeFalls.some(item=>!item.shattered)){stationaryTime=0;return}beforeBridgeCompletion(dt)};
 
 function bridgeFaceVisible(pts){
   const a=pts[0],u=pts[1].map((v,k)=>v-a[k]),v=pts[2].map((n,k)=>n-a[k]),normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],view=replayView?[SECURITY_POLE.x-a[0],SECURITY_POLE.y-a[1],SECURITY_POLE.z-a[2]]:[1,1,1.73];
@@ -5246,7 +5495,9 @@ function drawFallingBridgeSegment(item,from,to){
 function castFallingBridgeShadow(item){
   for(let i=0;i<4;i++){const from=-194+i*97,to=from+97;fillSunShadowPolygon([bridgeFallPoint(item,-21,from,9),bridgeFallPoint(item,21,from,9),bridgeFallPoint(item,21,to,9),bridgeFallPoint(item,-21,to,9)])}
 }
-const beforeBridgeCollection=collectSceneObjects;collectSceneObjects=function(scene){
+const beforeBridgeCollection=collectSceneObjects;
+
+collectSceneObjects=function(scene){
   const objects=beforeBridgeCollection(scene);
   for(const item of scene.bridgeFalls||[]){
     if(item.shattered)continue;
@@ -5262,14 +5513,22 @@ function bridgeChunkVertices(r){
   const points=[[-s,-s*.65,0],[s,-s*.65,0],[s,s*.65,0],[-s,s*.65,0],[-s,-s*.65,5],[s,-s*.65,5],[s,s*.65,5],[-s,s*.65,5]].map(([x,y,z])=>{const ry=y*cr-z*sr,rz=y*sr+z*cr,rx=x*cp+rz*sp,zz=-x*sp+rz*cp;return[r.x+rx*ca-ry*sa,r.y+rx*sa+ry*ca,zz]});
   const low=Math.min(...points.map(p=>p[2]));return points.map(p=>[p[0],p[1],r.z+p[2]-low]);
 }
-const beforeBridgeRubble=drawRubble;drawRubble=function(r){
+const beforeBridgeRubble=drawRubble;
+
+drawRubble=function(r){
   if(!r.bridgeChunk){beforeBridgeRubble(r);return}
   const points=bridgeChunkVertices(r),faces=[[0,3,2,1],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]].map((ids,i)=>({pts:ids.map(k=>points[k]),color:shade(r.color,[.65,.78,.85,.8,.92,1.1][i])})).filter(f=>bridgeFaceVisible(f.pts));
   faces.sort((a,b)=>replayView?meshFaceDepth(b.pts)-meshFaceDepth(a.pts):meshFaceDepth(a.pts)-meshFaceDepth(b.pts));for(const f of faces)poly(f.pts,f.color);
 };
-const beforeBridgeRubbleBounds=rubbleRenderBounds;rubbleRenderBounds=function(r){return r.bridgeChunk?renderBounds(bridgeChunkVertices(r)):beforeBridgeRubbleBounds(r)};
-const beforeBridgeReplayRubble=drawReplayRubble;drawReplayRubble=function(r){if(r.bridgeChunk)drawRubble(r);else beforeBridgeReplayRubble(r)};
-const beforeBridgeRubbleSnapshot=snapshotRubblePiece;snapshotRubblePiece=function(r){return r.bridgeChunk?plainRecord(r):beforeBridgeRubbleSnapshot(r)};
+const beforeBridgeRubbleBounds=rubbleRenderBounds;
+
+rubbleRenderBounds=function(r){return r.bridgeChunk?renderBounds(bridgeChunkVertices(r)):beforeBridgeRubbleBounds(r)};
+const beforeBridgeReplayRubble=drawReplayRubble;
+
+drawReplayRubble=function(r){if(r.bridgeChunk)drawRubble(r);else beforeBridgeReplayRubble(r)};
+const beforeBridgeRubbleSnapshot=snapshotRubblePiece;
+
+snapshotRubblePiece=function(r){return r.bridgeChunk?plainRecord(r):beforeBridgeRubbleSnapshot(r)};
 
 const ROAD_TRAFFIC_SCALE=.85;
 function reduceInitialTraffic(){
@@ -5354,16 +5613,26 @@ function moveRigidTrams(dt){
   }
   railTrains=railTrains.filter(train=>train.headX+(RAIL_WAGONS-1)*RAIL_SPACING>-1600);
 }
-const beforeRigidRailRound=initializeMapRound;initializeMapRound=function(){beforeRigidRailRound();railTrains=[];nextTramAt=worldTime};
-const beforeRigidRailCity=updateCity;updateCity=function(dt){beforeRigidRailCity(dt);for(const train of railTrains)synchronizeRailTrain(train)};
-const beforeRigidRailWheels=vehicleWheelSlots;vehicleWheelSlots=function(c){return c.railLocked?[]:beforeRigidRailWheels(c)};
+const beforeRigidRailRound=initializeMapRound;
+
+initializeMapRound=function(){beforeRigidRailRound();railTrains=[];nextTramAt=worldTime};
+const beforeRigidRailCity=updateCity;
+
+updateCity=function(dt){beforeRigidRailCity(dt);for(const train of railTrains)synchronizeRailTrain(train)};
+const beforeRigidRailWheels=vehicleWheelSlots;
+
+vehicleWheelSlots=function(c){return c.railLocked?[]:beforeRigidRailWheels(c)};
 function separateFromRigidRail(a,b,contact){
   if(a.railLocked&&b.railLocked)return;
   const other=a.railLocked?b:a,direction=a.railLocked?1:-1;
   other.x+=contact.nx*(contact.depth+.025)*direction;other.y+=contact.ny*(contact.depth+.025)*direction;
 }
-const beforeRigidRailSeparation=separateVehiclePair;separateVehiclePair=function(a,b,contact){if(a.railLocked||b.railLocked)separateFromRigidRail(a,b,contact);else beforeRigidRailSeparation(a,b,contact)};
-const beforeRigidRailImpact=impact;impact=function(a,b,contact){
+const beforeRigidRailSeparation=separateVehiclePair;
+
+separateVehiclePair=function(a,b,contact){if(a.railLocked||b.railLocked)separateFromRigidRail(a,b,contact);else beforeRigidRailSeparation(a,b,contact)};
+const beforeRigidRailImpact=impact;
+
+impact=function(a,b,contact){
   if(!a.railLocked&&!b.railLocked){beforeRigidRailImpact(a,b,contact);return}
   if(a.railLocked&&b.railLocked)return;
   const tram=a.railLocked?a:b,other=tram===a?b:a,train=railTrains.find(t=>t.id===tram.trainId),mass=tram.mass;
@@ -5371,11 +5640,12 @@ const beforeRigidRailImpact=impact;impact=function(a,b,contact){
   try{beforeRigidRailImpact(a,b,contact)}finally{tram.mass=mass;if(train)synchronizeRailTrain(train)}
   const residual=collision(tram,other);if(residual)separateFromRigidRail(tram,other,residual);
 };
-const beforeRigidRailFuelHit=registerFuelImpact;registerFuelImpact=function(tanker,other,force){
+const beforeRigidRailFuelHit=registerFuelImpact;
+
+registerFuelImpact=function(tanker,other,force){
   const source=other.railLocked?(railTrains.find(t=>t.id===other.trainId)?.units[0]||other):other;
   beforeRigidRailFuelHit(tanker,source,force);
 };
-
 
 // Catedral district: static geometry shares the existing scenery and shadow caches.
 function drawCathedralSquare(){
@@ -5476,10 +5746,6 @@ igniteBuildingWindows=function(s){
   if(s.category==='cathedral'&&Number.isFinite(s.windowFireAt))s.windowFirePoints=[{x:-37,y:-217,z:49,nx:0,ny:1},{x:66.7,y:-248,z:55,nx:1,ny:0},{x:116,y:-269,z:49,nx:0,ny:1}];
 };
 
-
-function cathedralMaterialColor(color){
-  return ({'#565b5c':'#485963','#575c5e':'#495b65','#d5d0b5':'#c5c8c1','#bdb6a4':'#b7c1b9','#c0bba9':'#bec8bf','#bdb9a7':'#b9c5bd','#c2bcaa':'#c1cbc2','#c8bba5':'#c4cbc0','#a4afa0':'#a8b8b0'})[color]||color;
-}
 function cathedralStepBoxes(){
   return Array.from({length:4},(_,i)=>({x:-73-i*4,y:-218+i*10,w:146+i*8,d:10,zMin:0,zMax:12-i*3}));
 }
@@ -5561,10 +5827,11 @@ function drawCityBackdrop(){
   ctx.drawImage(cityBackdrop,0,0,W,H);
 }
 
-
 // Match-scoped cameo: one physical vehicle, using the normal traffic solver.
 let nextBatmobileAt=0,batmobileSerial=0;
-const beforeBatMatch=newMatch;newMatch=function(){nextBatmobileAt=worldTime;batmobileSerial=0;beforeBatMatch()};
+const beforeBatMatch=newMatch;
+
+newMatch=function(){nextBatmobileAt=worldTime;batmobileSerial=0;beforeBatMatch()};
 function addBatmobile(){
   if(!scenery.some(s=>s.category==='cathedral')||worldTime+1e-6<nextBatmobileAt)return false;
   const lane=batmobileSerial%2===0?-32:32,dir=lane<0?1:-1;
@@ -5658,13 +5925,16 @@ function drawBatmobile(c){
   carBox(c,-53,-5,5,10,8,7,'#5c6770','#283744','#354b59');
   for(const v of [-22,22])for(const u of [-34,34])wheel(c,u,v,9,true);
 }
-const beforeCameoDraw=drawCar;drawCar=function(c){if(c.batmobile){drawBatmobile(c);return}beforeCameoDraw(c)};
-const beforeCameoFinish=drawVehicleFinish;drawVehicleFinish=function(c){if(!c.batmobile)beforeCameoFinish(c)};
+const beforeCameoDraw=drawCar;
+
+drawCar=function(c){if(c.batmobile){drawBatmobile(c);return}beforeCameoDraw(c)};
+const beforeCameoFinish=drawVehicleFinish;
+
+drawVehicleFinish=function(c){if(!c.batmobile)beforeCameoFinish(c)};
 const beforeCameoPedestrian=pedestrian;
 pedestrian=function(p){if(p.schoolPassenger){drawSchoolPassenger(p);return}if(p.batman){drawBatman(p);return}beforeCameoPedestrian(p)};
 const beforeCameoBounds=personRenderBounds;
 personRenderBounds=function(p){if(p.schoolPassenger){const k=p.bodyScale||.65;return solidRenderBounds(p.x-20*k,p.y-20*k,40*k,40*k,p.z||0,14*k)}if(p.batman&&!p.fallen)return solidRenderBounds(p.x-13,p.y-13,26,26,p.z||0,42);return beforeCameoBounds(p)};
-
 
 // A shared set of collision boxes is rebuilt only when the scenery changes.
 let bodySolidEpoch='',bodySolidBoxes=[];
@@ -5732,7 +6002,6 @@ collectSceneObjects=function(scene){
   return objects;
 };
 
-
 // Catedral drainage canal. Static surfaces use the existing scenery sprite caches.
 const CANAL={minX:-820,maxX:820,near:178,far:358,floor:-56,bridgeHalf:103};
 function canalVoidAt(x,y){return activeMap===1&&scenery[0]?.category!=='stockGrandstand'&&x>CANAL.minX&&x<CANAL.maxX&&y>CANAL.near&&y<CANAL.far&&Math.abs(x)>CANAL.bridgeHalf}
@@ -5776,7 +6045,9 @@ function buildCathedralCanal(){
   addMapScenery(bridge,rect(-103,CANAL.near,206,180),()=>{});
   sceneryCache.clear();navRevision++;navCache=null;
 }
-const beforeCanalCity=generateMatchCity;generateMatchCity=function(){beforeCanalCity();if(activeMap===1)buildCathedralCanal()};
+const beforeCanalCity=generateMatchCity;
+
+generateMatchCity=function(){beforeCanalCity();if(activeMap===1)buildCathedralCanal()};
 function drawCanalGround(){
   if(activeMap!==1)return;
   const mid=(CANAL.near+CANAL.far)/2;
@@ -5799,13 +6070,19 @@ function drawCanalGround(){
     for(const y of [CANAL.near,CANAL.far])groundRect(left,y-1,right-left,2,'#a9b7aa',.2);
   }
 }
-const beforeCanalGround=drawGround;drawGround=function(){beforeCanalGround();drawCanalGround()};
-const beforeCanalObstacles=groundObstacles;groundObstacles=function(){
+const beforeCanalGround=drawGround;
+
+drawGround=function(){beforeCanalGround();drawCanalGround()};
+const beforeCanalObstacles=groundObstacles;
+
+groundObstacles=function(){
   const boxes=beforeCanalObstacles();
   if(activeMap===1&&scenery[0]?.category!=='stockGrandstand')boxes.push({x:CANAL.minX,y:CANAL.near,w:717,d:180},{x:103,y:CANAL.near,w:717,d:180});
   return boxes;
 };
-const beforeCanalPeople=initializeMapRound;initializeMapRound=function(){
+const beforeCanalPeople=initializeMapRound;
+
+initializeMapRound=function(){
   beforeCanalPeople();if(activeMap!==1)return;
   for(const b of pigeons)if(canalVoidAt(b.x,b.y)&&b.z<5){b.y=CANAL.far+18;b.z=0}
   for(const p of people)if(canalVoidAt(p.x,p.y)){
@@ -5865,7 +6142,9 @@ function beginCanalFall(o,vehicle){
   else{if(!o.fallen){const speed=o.walkSpeed||o.speed||25;o.vx=Math.cos(o.angle||0)*speed;o.vy=Math.sin(o.angle||0)*speed}o.fallen=true;o.running=false;o.bloodEligible=true;o.spin=o.spin||.5}
   if(state==='running'&&firstCrashAt===null){firstCrashAt=elapsed;crashFocus={x:o.x,y:o.y}}
 }
-const beforeCanalObjects=updateMapObjects;updateMapObjects=function(dt){
+const beforeCanalObjects=updateMapObjects;
+
+updateMapObjects=function(dt){
   beforeCanalObjects(dt);if(activeMap!==1)return;
   for(const c of cars){
     if(c.railLocked||c.sunk||c.offCliff)continue;
@@ -5873,28 +6152,42 @@ const beforeCanalObjects=updateMapObjects;updateMapObjects=function(dt){
     if(c.canalBody)canalMotion(c,dt,true);
   }
 };
-const beforeCanalWheelUpdate=updateLooseWheels;updateLooseWheels=function(dt){
+const beforeCanalWheelUpdate=updateLooseWheels;
+
+updateLooseWheels=function(dt){
   if(activeMap!==1||scenery[0]?.category==='stockGrandstand'){beforeCanalWheelUpdate(dt);return}
   const all=looseWheels,lowered=[];
   for(const w of all){if(!w.canalBody&&canalVoidAt(w.x,w.y)&&w.z<looseWheelSupport(w)+8){w.canalBody=true;w.canalWheel=true;w.vz=Math.min(w.vz||0,-8)}if(w.canalBody)lowered.push(w)}
   looseWheels=all.filter(w=>!w.canalBody);try{beforeCanalWheelUpdate(dt)}finally{looseWheels=all}
   for(const w of lowered)canalMotion(w,dt);
 };
-const beforeCanalBody=updateFallenBody;updateFallenBody=function(p,dt){
+const beforeCanalBody=updateFallenBody;
+
+updateFallenBody=function(p,dt){
   if(activeMap===1){
     if(!p.canalBody&&p.z<8&&canalVoidAt(p.x,p.y))beginCanalFall(p,false);
     if(p.canalBody){canalMotion(p,dt,false);return}
   }
   beforeCanalBody(p,dt);
 };
-const beforeCanalCityUpdate=updateCity;updateCity=function(dt){
+const beforeCanalCityUpdate=updateCity;
+
+updateCity=function(dt){
   beforeCanalCityUpdate(dt);if(activeMap!==1)return;
   for(const p of [...people,...riders])if(!p.canalBody&&(p.z||0)<8&&canalVoidAt(p.x,p.y))beginCanalFall(p,false);
 };
-const beforeCanalParticleFloor=mapParticleFloor;mapParticleFloor=function(p){return activeMap===1&&canalVoidAt(p.x,p.y)?canalFloorAt(p.x,p.y)+1:beforeCanalParticleFloor(p)};
-const beforeCanalVehicleShadow=castVehicleSunShadow;castVehicleSunShadow=function(c){if(!c.canalBody)beforeCanalVehicleShadow(c)};
-const beforeCanalPersonShadow=castPersonSunShadow;castPersonSunShadow=function(p){if(!p.canalBody)beforeCanalPersonShadow(p)};
-const beforeCanalContact=drawContactOcclusion;drawContactOcclusion=function(scene){
+const beforeCanalParticleFloor=mapParticleFloor;
+
+mapParticleFloor=function(p){return activeMap===1&&canalVoidAt(p.x,p.y)?canalFloorAt(p.x,p.y)+1:beforeCanalParticleFloor(p)};
+const beforeCanalVehicleShadow=castVehicleSunShadow;
+
+castVehicleSunShadow=function(c){if(!c.canalBody)beforeCanalVehicleShadow(c)};
+const beforeCanalPersonShadow=castPersonSunShadow;
+
+castPersonSunShadow=function(p){if(!p.canalBody)beforeCanalPersonShadow(p)};
+const beforeCanalContact=drawContactOcclusion;
+
+drawContactOcclusion=function(scene){
   if(activeMap!==1){beforeCanalContact(scene);return}
   beforeCanalContact({...scene,cars:scene.cars.filter(c=>!c.canalBody),people:scene.people.filter(p=>!p.canalBody),riders:scene.riders.filter(p=>!p.canalBody)});
 };
@@ -5914,7 +6207,9 @@ pedestrian=function(p){
 };
 const beforeCanalGroundLights=drawNightGroundLights;
 drawNightGroundLights=function(scene){beforeCanalGroundLights(activeMap===1?{...scene,cars:scene.cars.filter(c=>!c.canalBody)}:scene)};
-let prev=0;function frame(t){
+let prev=0;
+
+function frame(t){
   const elapsedFrame=prev?(t-prev)/1000:0;prev=t;
   if(activeMap===2||activeMap===3){
     advanceRallyFrame(elapsedFrame);
@@ -5937,7 +6232,9 @@ function drawIcePeak(s){
   const z=-148,r=s.w/2,tip=[s.x+r*.25,s.y-r*.15,z+s.h],ring=[[s.x-r,s.y-r*.7,z],[s.x+r,s.y-r*.6,z],[s.x+r*.8,s.y+r*.7,z],[s.x-r*.8,s.y+r*.8,z]];
   for(let i=0;i<4;i++)poly([ring[i],ring[(i+1)%4],tip],['#b8d8e6','#d9eef5','#f3fcff','#94b7cd'][i]);
 }
-const beforeFrozenRound=initializeMapRound;initializeMapRound=function(){
+const beforeFrozenRound=initializeMapRound;
+
+initializeMapRound=function(){
   beforeFrozenRound();if(activeMap!==4)return;
   removeMapScenery(s=>s.category==='beachTowel'||s.category==='beachUmbrella');
   for(const p of people)if(p.bather){p.sunbathing=false;p.rise=1;p.winterVisitor=true}
@@ -5952,7 +6249,9 @@ const beforeFrozenRound=initializeMapRound;initializeMapRound=function(){
   }
   sceneryCache.clear();navRevision++;navCache=null;
 };
-const beforeWinterPedestrian=pedestrian;pedestrian=function(p){
+const beforeWinterPedestrian=pedestrian;
+
+pedestrian=function(p){
   if(activeMap===4&&p.winterVisitor){const b=p.bather;p.bather=false;try{beforeWinterPedestrian(p)}finally{p.bather=b}}else beforeWinterPedestrian(p);
 };
 // No animated surf remains on a solid sea. Fractures are static world features.
@@ -5960,22 +6259,34 @@ drawCoastSurf=function(x,seed){
   const y=Math.max(310,coastRoadY(x)+323),z=-147.4;
   line([x,y,z],[x+22,y+11,z],'#6794ac88',.9);line([x+22,y+11,z],[x+36,y+35,z],'#effbffb0',1.2);line([x+22,y+11,z],[x+44,y+4,z],'#6e9cac70',.7);
 };
-const beforeFrozenSea=updateSeaDebris;updateSeaDebris=function(body,dt,below,above){return activeMap===4?false:beforeFrozenSea(body,dt,below,above)};
-const beforeFrozenWater=isCoastalWater;isCoastalWater=function(x,y){return activeMap===4?false:beforeFrozenWater(x,y)};
-const beforeFrozenLanding=beginOverflowSubmersion;beginOverflowSubmersion=function(c){
+const beforeFrozenSea=updateSeaDebris;
+
+updateSeaDebris=function(body,dt,below,above){return activeMap===4?false:beforeFrozenSea(body,dt,below,above)};
+const beforeFrozenWater=isCoastalWater;
+
+isCoastalWater=function(x,y){return activeMap===4?false:beforeFrozenWater(x,y)};
+const beforeFrozenLanding=beginOverflowSubmersion;
+
+beginOverflowSubmersion=function(c){
   if(activeMap!==4){beforeFrozenLanding(c);return}
   c.x=c.beachTargetX;c.y=coastRoadY(c.x)+c.beachTargetOffset;c.angle=c.beachTargetAngle;c.roll=c.beachTargetRoll;c.rollTarget=c.roll;c.rollLanded=true;c.rollLift=0;c.w=c.rollBaseW;
   c.z+=DEBRIS_SEA_LEVEL+1-vehicleRenderBounds(c).minZ;
   c.beached=true;c.sunk=true;c.vehicleSubmerging=false;c.fullySubmerged=false;c.restSurfaceZ=DEBRIS_SEA_LEVEL+1;c.restingSeaZ=c.z;c.beachSurfaceOffset=c.z-c.restSurfaceZ;c.vx=c.vy=c.vz=c.omega=0;
 };
-const beforeFrozenVehicle=drawSeaVehicle;drawSeaVehicle=function(c){if(activeMap===4&&c.beachOverflow){if(c.rock)drawLandslideRock(c);else drawFallenVehicleModel(c)}else beforeFrozenVehicle(c)};
+const beforeFrozenVehicle=drawSeaVehicle;
+
+drawSeaVehicle=function(c){if(activeMap===4&&c.beachOverflow){if(c.rock)drawLandslideRock(c);else drawFallenVehicleModel(c)}else beforeFrozenVehicle(c)};
 // Avalanche drivers slide for two seconds before their brakes engage.
-const beforeIceReaction=accidentBrakeReady;accidentBrakeReady=function(c,beforeFirstCrash=false){
+const beforeIceReaction=accidentBrakeReady;
+
+accidentBrakeReady=function(c,beforeFirstCrash=false){
   if(activeMap!==4||state!=='running'||firstCrashAt===null)return beforeIceReaction(c,beforeFirstCrash);
   if(c.iceSkidStart===undefined){c.iceSkidStart=c.postAccidentArrival&&c.accidentBrakeReadyAt!==undefined?c.accidentBrakeReadyAt-ACCIDENT_REACTION_TIME:firstCrashAt;c.accidentBrakeReadyAt=c.iceSkidStart+2}
   return elapsed+1e-6>=c.accidentBrakeReadyAt;
 };
-const beforeIceMotion=updateMapBeforeMotion;updateMapBeforeMotion=function(dt){
+const beforeIceMotion=updateMapBeforeMotion;
+
+updateMapBeforeMotion=function(dt){
   beforeIceMotion(dt);if(activeMap!==4||state!=='running'||firstCrashAt===null)return;
   for(const c of cars){
     if(c.rock||c.affected||c.offCliff||c.sunk||!c.coastal)continue;
@@ -5986,7 +6297,9 @@ const beforeIceMotion=updateMapBeforeMotion;updateMapBeforeMotion=function(dt){
   }
 };
 // Swept tube contacts share the pedestrian impact response and scoring.
-const beforeTubePedestrians=updatePipes;updatePipes=function(dt){
+const beforeTubePedestrians=updatePipes;
+
+updatePipes=function(dt){
   const previous=pipes.map(p=>({p,x:p.x,y:p.y,z:p.z}));beforeTubePedestrians(dt);
   if(!pipes.length)return;
   const traffic=cars;
@@ -6017,9 +6330,15 @@ function avalancheHelicopterAt(time=worldTime,launchAt=avalancheLaunchAt,targetX
   const x=targetX+465*Math.cos(a),y=220+105*Math.sin(a),z=455+35*Math.sin(a);
   return{x,y,z,angle:Math.atan2(target.y-y,target.x-x),hoverPitch:-.025,hoverBank:launchAt!==null&&t<1?-.045:0,h:54,helicopter:true};
 }
-const beforeOrbitModel=patrolHelicopterModel;patrolHelicopterModel=function(){return activeMap===4?avalancheHelicopterAt():beforeOrbitModel()};
-const beforeOrbitLaunch=launchRockslide;launchRockslide=function(){avalancheLaunchAt=worldTime;beforeOrbitLaunch()};
-const beforeMountainRound=initializeMapRound;initializeMapRound=function(){
+const beforeOrbitModel=patrolHelicopterModel;
+
+patrolHelicopterModel=function(){return activeMap===4?avalancheHelicopterAt():beforeOrbitModel()};
+const beforeOrbitLaunch=launchRockslide;
+
+launchRockslide=function(){avalancheLaunchAt=worldTime;beforeOrbitLaunch()};
+const beforeMountainRound=initializeMapRound;
+
+initializeMapRound=function(){
   beforeMountainRound();avalancheLaunchAt=null;if(activeMap!==4)return;
   const x=480,y=Math.max(-425,coastRoadY(x)-335);
   people.push({x,y,z:coastHeight(x,y),homeY:y,angle:Math.atan(coastRoadSlope(x))+Math.PI,dir:-1,speed:17,phase:0,polarBear:true,dog:true,coat:'#eef7f7'});
@@ -6067,15 +6386,23 @@ function drawPolarBear(p){
   faces.sort((a,b)=>replayView?b.depth-a.depth:a.depth-b.depth);
   for(const face of faces)poly(face.world,face.color);
 }
-const beforeBearDraw=pedestrian;pedestrian=function(p){if(p.polarBear)drawPolarBear(p);else beforeBearDraw(p)};
-const beforeBearBounds=personRenderBounds;personRenderBounds=function(p){return p.polarBear?renderBounds([-40,54].flatMap(u=>[-17,17].flatMap(v=>[0,46].map(z=>carPoint({...p,kind:'bear',h:30,rollover:!!p.fallen,roll:p.fallen?Math.PI/2:0,rollLift:0},u,v,z))))):beforeBearBounds(p)};
-const beforeBearWalk=movePanickedPerson;movePanickedPerson=function(p,dt){
+const beforeBearDraw=pedestrian;
+
+pedestrian=function(p){if(p.polarBear)drawPolarBear(p);else beforeBearDraw(p)};
+const beforeBearBounds=personRenderBounds;
+
+personRenderBounds=function(p){return p.polarBear?renderBounds([-40,54].flatMap(u=>[-17,17].flatMap(v=>[0,46].map(z=>carPoint({...p,kind:'bear',h:30,rollover:!!p.fallen,roll:p.fallen?Math.PI/2:0,rollLift:0},u,v,z))))):beforeBearBounds(p)};
+const beforeBearWalk=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){
   if(!p.polarBear||p.fallen){beforeBearWalk(p,dt);return}
   let x=p.x+p.dir*p.speed*dt,y=Math.max(-425,coastRoadY(x)-335);
   if(x<230||x>735||scenery.some(s=>s.category==='tree'&&!s.destroyed&&Math.hypot(x+p.dir*32-s.x,y-s.y)<27)){p.dir*=-1;x=p.x+p.dir*p.speed*dt;y=Math.max(-425,coastRoadY(x)-335)}
   p.x=x;p.y=y;p.z=coastHeight(x,y);p.angle=Math.atan(coastRoadSlope(x))+(p.dir<0?Math.PI:0);p.phase=(p.phase||0)+dt*p.speed*.13;
 };
-const beforeSnowObjects=updateMapObjects;updateMapObjects=function(dt){
+const beforeSnowObjects=updateMapObjects;
+
+updateMapObjects=function(dt){
   beforeSnowObjects(dt);if(activeMap!==4)return;
   for(const c of cars){
     if(!c.rock||c.waiting||c.offCliff||c.sunk||c.y>=coastRoadY(c.x)-169)continue;
@@ -6091,7 +6418,9 @@ const beforeSnowObjects=updateMapObjects;updateMapObjects=function(dt){
     }
   }
 };
-const beforeSnowMarks=drawSkidMarks;drawSkidMarks=function(list){
+const beforeSnowMarks=drawSkidMarks;
+
+drawSkidMarks=function(list){
   if(activeMap!==4){beforeSnowMarks(list);return}
   beforeSnowMarks(list.filter(m=>!m.snowTrack));ctx.save();
   for(const [color,width] of [['#ffffff75',15],['#87aabb70',9]]){
@@ -6101,7 +6430,9 @@ const beforeSnowMarks=drawSkidMarks;drawSkidMarks=function(list){
     }ctx.strokeStyle=sunlitColor(color,0,0,1);ctx.lineWidth=width*scale;ctx.lineCap='round';ctx.stroke();
   }ctx.restore();
 };
-const beforeMountainBackdrop=drawCityBackdrop;drawCityBackdrop=function(){
+const beforeMountainBackdrop=drawCityBackdrop;
+
+drawCityBackdrop=function(){
   if(activeMap!==4){beforeMountainBackdrop();return}
   const key=[W,H,SUN.key].join('|');
   if(key!==mountainBackdropKey){
@@ -6115,17 +6446,23 @@ const beforeMountainBackdrop=drawCityBackdrop;drawCityBackdrop=function(){
   }
   ctx.drawImage(mountainBackdrop,0,0,W,H);
 };
-const beforeSnowAtmosphere=drawCinematicAtmosphere;drawCinematicAtmosphere=function(){
+const beforeSnowAtmosphere=drawCinematicAtmosphere;
+
+drawCinematicAtmosphere=function(){
   beforeSnowAtmosphere();if(activeMap!==4)return;ctx.save();ctx.fillStyle='#f5fcff';
   for(let i=0;i<34;i++){const depth=.45+seeded(i,916)*.55,x=(seeded(i,911)*W+worldTime*(3+depth*3)+Math.sin(worldTime*.2+i)*8)%(W+10),y=(seeded(i,912)*H+worldTime*(7+depth*8))%(H+10);ctx.globalAlpha=.32+depth*.34;ctx.beginPath();ctx.arc(x,y,.7+depth*.9,0,TAU);ctx.fill()}
   ctx.restore();
 };
-const beforeFlightRecord=recordReplayFrame;recordReplayFrame=function(dt,force=false){
+const beforeFlightRecord=recordReplayFrame;
+
+recordReplayFrame=function(dt,force=false){
   beforeFlightRecord(dt,force);if(activeMap!==4||!replayFrames.length)return;
   const f=replayFrames[replayFrames.length-1];if(f.worldTime!==worldTime)return;
   const c=avalancheHelicopterAt();f.heliX=c.x;f.heliY=c.y;f.heliZ=c.z;f.avalancheStart=avalancheLaunchAt??-1;
 };
-const beforeFlightReplay=renderSecurityReplay;renderSecurityReplay=function(){
+const beforeFlightReplay=renderSecurityReplay;
+
+renderSecurityReplay=function(){
   const f=replayFrames[replayIndex];if(activeMap!==4||!f||!Number.isFinite(f.heliX)){beforeFlightReplay();return}
   const pole={...SECURITY_POLE},forward={...cameraForward},right={...cameraRight},up={...cameraUp},start=avalancheLaunchAt;
   avalancheLaunchAt=f.avalancheStart<0?null:f.avalancheStart;
@@ -6134,25 +6471,25 @@ const beforeFlightReplay=renderSecurityReplay;renderSecurityReplay=function(){
   try{beforeFlightReplay()}finally{Object.assign(SECURITY_POLE,pole);Object.assign(cameraForward,forward);Object.assign(cameraRight,right);Object.assign(cameraUp,up);avalancheLaunchAt=start}
 };
 
-const beforeBearInteractionSetup=initializeMapRound;initializeMapRound=function(){
+const beforeBearInteractionSetup=initializeMapRound;
+
+initializeMapRound=function(){
   beforeBearInteractionSetup();if(activeMap!==4)return;
   const bear=people.find(p=>p.polarBear),hiker=people.find(p=>p.coastalWalker&&!p.dog);
   if(bear){bear.wildlifeId=-1;bear.bearFeeding=false;bear.bearTargetId=-2}
   // Reuse one existing walker on a mountain path where wildlife can meet them.
   if(bear&&hiker){hiker.mountainHiker=true;hiker.coastalWalker=false;hiker.x=bear.x-125;hiker.y=Math.max(-425,coastRoadY(hiker.x)-335);hiker.z=coastHeight(hiker.x,hiker.y);hiker.dir=1;hiker.speed=15;hiker.homeY=hiker.y;hiker.wildlifeId=people.indexOf(hiker)+1}
 };
-function bearFrontContact(bear,p){
-  if(p===bear||p.polarBear||p.dog||p.rider||p.schoolPassenger||p.fallen||p.bearPinned)return false;
-  const dx=p.x-bear.x,dy=p.y-bear.y,co=Math.cos(bear.angle),si=Math.sin(bear.angle),forward=dx*co+dy*si,side=-dx*si+dy*co;
-  return forward>18&&forward<62&&Math.abs(side)<20&&Math.abs((p.z||0)-(bear.z||0))<30;
-}
+
 function bearKnockdown(bear,p){
   p.wildlifeId??=people.indexOf(p)+1;bear.bearTargetId=p.wildlifeId;bear.bearFeeding=true;bear.feedPhase=0;bear.feedAge=0;
   p.bearPinned=true;p.bearFallAge=0;p.fallen=true;p.running=false;p.sunbathing=false;p.rise=1;p.bloodEligible=true;p.coastTumble=true;p.tumbleAngle=0;
   p.vx=Math.cos(bear.angle)*20;p.vy=Math.sin(bear.angle)*20;p.vz=0;p.spin=0;p.angle=bear.angle+Math.PI/2;p.navPath=null;
   p.dead=true;p.killCause='bear';addBloodPool(p.x,p.y);p.bloodGroundSeen=true;p.bloodLast={x:p.x,y:p.y};
 }
-const beforePredatorWalk=movePanickedPerson;movePanickedPerson=function(p,dt){
+const beforePredatorWalk=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){
   if(p.mountainHiker&&!p.fallen){
     let x=p.x+p.dir*p.speed*dt;if(x<230||x>710){p.dir*=-1;x=clamp(x,230,710)}
     p.x=x;p.y=Math.max(-425,coastRoadY(x)-335);p.z=coastHeight(x,p.y);p.angle=Math.atan(coastRoadSlope(x))+(p.dir<0?Math.PI:0);p.phase=(p.phase||0)+dt*p.speed*.18;return;
@@ -6179,7 +6516,9 @@ const beforePredatorWalk=movePanickedPerson;movePanickedPerson=function(p,dt){
   }
   beforePredatorWalk(p,dt);
 };
-const beforePinnedBody=updateFallenBody;updateFallenBody=function(p,dt){
+const beforePinnedBody=updateFallenBody;
+
+updateFallenBody=function(p,dt){
   if(!p.bearPinned){beforePinnedBody(p,dt);return}
   const bear=people.find(o=>o.polarBear&&!o.fallen&&o.bearFeeding&&o.bearTargetId===p.wildlifeId);
   if(!bear){p.bearPinned=false;beforePinnedBody(p,dt);return}
@@ -6187,8 +6526,12 @@ const beforePinnedBody=updateFallenBody;updateFallenBody=function(p,dt){
   if(p.bearFallAge<.45){p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt;p.vx*=Math.exp(-7*dt);p.vy*=Math.exp(-7*dt)}else p.vx=p.vy=0;
   p.z=coastHeight(p.x,p.y)+Math.max(0,Math.sin(Math.min(1,p.bearFallAge/.45)*Math.PI)*5);p.vz=0;p.spin=0;
 };
-const beforeBearProgress=updatePedestrianEscapeProgress;updatePedestrianEscapeProgress=function(p,dt){if(!p.polarBear&&!p.mountainHiker&&!p.bearPinned)beforeBearProgress(p,dt)};
-const beforeBearShadow=castPersonSunShadow;castPersonSunShadow=function(p){
+const beforeBearProgress=updatePedestrianEscapeProgress;
+
+updatePedestrianEscapeProgress=function(p,dt){if(!p.polarBear&&!p.mountainHiker&&!p.bearPinned)beforeBearProgress(p,dt)};
+const beforeBearShadow=castPersonSunShadow;
+
+castPersonSunShadow=function(p){
   if(!p.polarBear){beforeBearShadow(p);return}
   const co=Math.cos(p.angle||0),si=Math.sin(p.angle||0),point=(u,v,z)=>[p.x+u*co-v*si,p.y+u*si+v*co,(p.z||0)+z];
   fillSunShadowLine(point(-28,0,p.fallen?10:25),point(18,0,p.fallen?10:29),25);
@@ -6244,16 +6587,22 @@ function walkAvalancheContour(p,dt){
   p.z=coastReceiverHeight(p.x,p.y);p.homeY=p.y;p.navPath=null;p.walkGoal=null;
   p.phase=(p.phase||0)+Math.hypot(p.x-x,p.y-y)*(p.dog?.32:.26)*(p.running?.6:1);
 }
-const beforeContourWalker=movePanickedPerson;movePanickedPerson=function(p,dt){
+const beforeContourWalker=movePanickedPerson;
+
+movePanickedPerson=function(p,dt){
   if(activeMap===4&&!p.fallen&&(p.coastalWalker||p.bather||p.beachDog)){walkAvalancheContour(p,dt);return}
   beforeContourWalker(p,dt);
 };
-const beforeContourProgress=updatePedestrianEscapeProgress;updatePedestrianEscapeProgress=function(p,dt){
+const beforeContourProgress=updatePedestrianEscapeProgress;
+
+updatePedestrianEscapeProgress=function(p,dt){
   if(activeMap===4&&(p.coastalWalker||p.bather||p.beachDog))return;
   beforeContourProgress(p,dt);
 };
 // Animate the final displacement, after collision corrections and map clamps.
-const beforeActualWalkUpdate=updateCity;updateCity=function(dt){
+const beforeActualWalkUpdate=updateCity;
+
+updateCity=function(dt){
   const starts=people.filter(p=>!p.fallen).map(p=>({p,x:p.x,y:p.y,phase:p.phase||0}));
   beforeActualWalkUpdate(dt);
   for(const old of starts){
@@ -6306,7 +6655,9 @@ function applyTankerPedestrianBlast(c){
     updateBodyBlood(p);
   }
 }
-const beforeTankerCasualties=detonateFuelTank;detonateFuelTank=function(c){
+const beforeTankerCasualties=detonateFuelTank;
+
+detonateFuelTank=function(c){
   const wasExploded=c.exploded,result=beforeTankerCasualties(c);
   if(state==='running'&&c.kind==='tanker'&&!wasExploded&&c.exploded)applyTankerPedestrianBlast(c);
   return result;
@@ -6314,7 +6665,9 @@ const beforeTankerCasualties=detonateFuelTank;detonateFuelTank=function(c){
 
 // A shared sky fills every map and every replay, including archived news clips.
 // Clouds, glow and stars are baked once per viewport and lighting preset.
-const skyBackdropCache=new Map();let skyBackdropBuilds=0;
+const skyBackdropCache=new Map();
+
+let skyBackdropBuilds=0;
 function skyTimePreset(){return SUN.night?'night':SUN.hour===9?'morning':'afternoon'}
 function paintSkyCloud(c,x,y,width,height,evening=false,alpha=1){
   c.save();c.translate(x,y);c.scale(width,height);c.globalAlpha=alpha;
@@ -6358,7 +6711,9 @@ function getSkyBackdrop(){
   return image;
 }
 drawCityBackdrop=function(){ctx.save();ctx.globalAlpha=1;ctx.drawImage(getSkyBackdrop(),0,0,W,H);ctx.restore()};
-const beforeSkyLighting=setLightingPreset;setLightingPreset=function(name){
+const beforeSkyLighting=setLightingPreset;
+
+setLightingPreset=function(name){
   beforeSkyLighting(name);SUN.sky=SUN.night?'#06132e':SUN.hour===9?'#67b9e8':'#f1ce90';SUN.background=SUN.night?'#233f69':SUN.hour===9?'#c0e6f7':'#ffdfa0';
 };
 
@@ -6384,13 +6739,17 @@ function clipCanalOpenings(){
   }
   ctx.clip();
 }
-const beforeCanalCoverPoly=poly;poly=function(points,...args){
+const beforeCanalCoverPoly=poly;
+
+poly=function(points,...args){
   if(!canalGeometryPass||shadowPass||!points.some(p=>(p[2]||0)<0)){beforeCanalCoverPoly(points,...args);return}
   const top=splitCanalFace(points,true),bottom=splitCanalFace(points,false);
   if(bottom.length>=3){ctx.save();clipCanalOpenings();try{beforeCanalCoverPoly(bottom,...args)}finally{ctx.restore()}}
   if(top.length>=3)beforeCanalCoverPoly(top,...args);
 };
-const beforeCanalCoverLine=line;line=function(a,b,...args){
+const beforeCanalCoverLine=line;
+
+line=function(a,b,...args){
   if(!canalGeometryPass||shadowPass||((a[2]||0)>=0&&(b[2]||0)>=0)){beforeCanalCoverLine(a,b,...args);return}
   const az=a[2]||0,bz=b[2]||0;
   if(az<0&&bz<0){ctx.save();clipCanalOpenings();try{beforeCanalCoverLine(a,b,...args)}finally{ctx.restore()}return}
@@ -6398,17 +6757,23 @@ const beforeCanalCoverLine=line;line=function(a,b,...args){
   ctx.save();clipCanalOpenings();try{beforeCanalCoverLine(az<0?a:b,rim,...args)}finally{ctx.restore()}
   beforeCanalCoverLine(rim,az<0?b:a,...args);
 };
-const beforeCanalCoverCar=drawCar;drawCar=function(c){
+const beforeCanalCoverCar=drawCar;
+
+drawCar=function(c){
   const previous=canalGeometryPass;canalGeometryPass=activeMap===1&&(c.canalBody||(c.z||0)<0);
   try{beforeCanalCoverCar(c)}finally{canalGeometryPass=previous}
 };
-const beforeCanalCoverText=vehicleSideText;vehicleSideText=function(c,text,u,v,z,...args){
+const beforeCanalCoverText=vehicleSideText;
+
+vehicleSideText=function(c,text,u,v,z,...args){
   if(!canalGeometryPass||carPoint(c,u,v,z)[2]>=0){beforeCanalCoverText(c,text,u,v,z,...args);return}
   ctx.save();clipCanalOpenings();try{beforeCanalCoverText(c,text,u,v,z,...args)}finally{ctx.restore()}
 };
 // A lateral impact can topple the tanker; actual tilt, rather than a rollover
 // flag alone, triggers its existing one-shot blast in every map.
-const beforeTankerSideRoll=tryRollover;tryRollover=function(c,nx,ny,force){
+const beforeTankerSideRoll=tryRollover;
+
+tryRollover=function(c,nx,ny,force){
   if(c.kind!=='tanker'){beforeTankerSideRoll(c,nx,ny,force);return}
   if(c.rollover||c.exploded||c.offCliff||force<520)return;
   const lateral=-Math.sin(c.angle)*nx+Math.cos(c.angle)*ny;if(Math.abs(lateral)<.72)return;
@@ -6425,9 +6790,12 @@ function detonateOverturnedTankers(){
     if(c.exploded){for(const p of particles.slice(start))p.z+=c.z||0;for(const e of explosionEffects.slice(effects))e.baseZ=c.z||0}
   }
 }
-const beforeTankerRollBlast=updateRollovers;updateRollovers=function(dt){beforeTankerRollBlast(dt);detonateOverturnedTankers()};
-const beforeCanalTankBlast=updateMapObjects;updateMapObjects=function(dt){beforeCanalTankBlast(dt);detonateOverturnedTankers()};
+const beforeTankerRollBlast=updateRollovers;
 
+updateRollovers=function(dt){beforeTankerRollBlast(dt);detonateOverturnedTankers()};
+const beforeCanalTankBlast=updateMapObjects;
+
+updateMapObjects=function(dt){beforeCanalTankBlast(dt);detonateOverturnedTankers()};
 
 // Forest: cached, layered vegetation around one continuous four-lane road.
 function drawForestTree(s){
@@ -6462,40 +6830,37 @@ function buildForestRoad(){
   setReplayCamera({x:0,y:-480,z:560},{x:0,y:0,z:12});
   sceneryCache.clear();navRevision++;navCache=null;
 }
-const beforeForestCity=generateMatchCity;generateMatchCity=function(){beforeForestCity();if(activeMap===2)buildForestRoad()};
-function drawForestGround(){
-  poly([[-830,-470,-28],[830,-470,-28],[830,510,-28],[-830,510,-28]],'#3e5d44');
-  poly([[830,-470,0],[830,510,0],[830,510,-28],[830,-470,-28]],'#465e43');
-  poly([[-830,510,0],[830,510,0],[830,510,-28],[-830,510,-28]],'#506849');
-  groundRect(-830,-470,1660,980,'#5c7f4d');
-  for(const side of [-1,1])for(let i=0;i<36;i++){
-    const x=-810+seeded(i+side*100,citySeed)*1580,y=side*(187+seeded(i+400,citySeed)*270);
-    ellipse(x,y,25+seeded(i+600,citySeed)*44,16+seeded(i+700,citySeed)*29,i%3?'#476d4428':'#c8b57822',.1);
-  }
-  groundRect(-830,-150,1660,300,'#adab8c');
-  groundRect(-830,-134,1660,268,'#565b5c');drawRoadMaterial();
-  for(const y of [-125,125])line([-830,y,.3],[830,y,.3],'#d3d8bf',2);
-  for(let x=-820;x<830;x+=52){
-    for(const y of [-64,64])groundRect(x,y,26,2,'#c2cab585',.2);
-    for(const y of [-3,3])groundRect(x,y,38,1.8,'#e2bd71',.2);
-  }
-  for(const x of [-630,-320,320,630])for(const y of [-96,-32,32,96])arrow(x,y,y<0?1:-1);
-}
-const beforeForestGround=drawGround;drawGround=function(){if(activeMap===1)drawStockGround();else if(activeMap===2)drawRallyGround();else beforeForestGround()};
+const beforeForestCity=generateMatchCity;
+
+generateMatchCity=function(){beforeForestCity();if(activeMap===2)buildForestRoad()};
+
+const beforeForestGround=drawGround;
+
+drawGround=function(){if(activeMap===1)drawStockGround();else if(activeMap===2)drawRallyGround();else beforeForestGround()};
 function speedUpForestCar(c){
   if(activeMap!==2||!c||c.forestSpeedSet||c.player||c.cargo||c.tram)return;
   c.forestSpeedSet=true;c.cruise*=1.32;c.vx*=1.32;c.vy*=1.32;
 }
-const beforeForestSpawn=spawnCar;spawnCar=function(...args){const c=beforeForestSpawn(...args);speedUpForestCar(c);return c};
-const beforeForestMotion=updateMapBeforeMotion;updateMapBeforeMotion=function(dt){
+const beforeForestSpawn=spawnCar;
+
+spawnCar=function(...args){const c=beforeForestSpawn(...args);speedUpForestCar(c);return c};
+const beforeForestMotion=updateMapBeforeMotion;
+
+updateMapBeforeMotion=function(dt){
   if(activeMap===2)for(const c of cars)if(!c.affected)speedUpForestCar(c);
   beforeForestMotion(dt);
 };
-const beforeForestTrams=moveRigidTrams;moveRigidTrams=function(dt){if(activeMap!==2)beforeForestTrams(dt)};
-const beforeForestWalkObstacles=groundObstacles;groundObstacles=function(){
+const beforeForestTrams=moveRigidTrams;
+
+moveRigidTrams=function(dt){if(activeMap!==2)beforeForestTrams(dt)};
+const beforeForestWalkObstacles=groundObstacles;
+
+groundObstacles=function(){
   const b=beforeForestWalkObstacles();return activeMap===2?b.filter(o=>!(o.x===-830&&o.y===-266&&o.w===1660&&o.d===56)):b;
 };
-const beforeForestTrackWalker=keepWalkerOffTramTrack;keepWalkerOffTramTrack=function(p){if(activeMap!==2)beforeForestTrackWalker(p)};
+const beforeForestTrackWalker=keepWalkerOffTramTrack;
+
+keepWalkerOffTramTrack=function(p){if(activeMap!==2)beforeForestTrackWalker(p)};
 // Each trigger is one third of the visible entrance-to-center distance.
 const FOREST_ENTRY_THIRD=830*(2/3);
 let forestTriggerArmed=false;
@@ -6520,7 +6885,9 @@ function createForestBirds(){
   }
   return birds;
 }
-const beforeForestRound=initializeMapRound;initializeMapRound=function(){
+const beforeForestRound=initializeMapRound;
+
+initializeMapRound=function(){
   beforeForestRound();
   const powerBlock=document.querySelector('.control-block.power'),hint=document.querySelector('.launch-hint');
   if(powerBlock)powerBlock.hidden=activeMap===2;
@@ -6537,13 +6904,7 @@ const beforeForestRound=initializeMapRound;initializeMapRound=function(){
   $('announce').textContent='Floresta. Arme o capotamento: o primeiro veículo a chegar a um terço do caminho até o centro perderá o controle.';
   canvas.setAttribute('aria-label','Floresta. Toque para armar o capotamento do primeiro veículo a alcançar um terço do caminho até o centro, por qualquer lado.');
 };
-function launchForestChaos(){
-  if(state!=='ready'||helpWasOpen||sessionPaused||portraitBlocked||forestTriggerArmed)return;
-  initAudio();forestTriggerArmed=true;$('launch').disabled=true;
-  $('launch').querySelector('b').textContent='AGUARDANDO VEÍCULO';
-  $('status').textContent='● FLORESTA · AGUARDANDO A PRIMEIRA PASSAGEM';
-  $('announce').textContent='O primeiro veículo a alcançar um terço do caminho até o centro perderá o controle.';
-}
+
 function beginForestVehicleChaos(c){
   forestTriggerArmed=false;recordForestApproach(true);
   initAudio();state='running';elapsed=0;lastRoundPointAt=0;roundObservedScore=0;player=c;
@@ -6555,10 +6916,12 @@ function beginForestVehicleChaos(c){
   startReplayRecording();updateHUD();tone(80,.5,'sawtooth',.055,250);
 }
 
+const beforeForestShadows=castScenerySunShadow;
 
-const beforeForestShadows=castScenerySunShadow;castScenerySunShadow=function(s){if(s.forestTree||s.forestLamp){if(!s.destroyed)s.f();return}beforeForestShadows(s)};
-const beforeForestLampBounds=sceneryRenderBounds;sceneryRenderBounds=function(s){if(s.forestLamp)return solidRenderBounds(s.x-12,Math.min(s.y,s.lightY)-8,24,Math.abs(s.lightY-s.y)+16,0,132);return beforeForestLampBounds(s)};
+castScenerySunShadow=function(s){if(s.forestTree||s.forestLamp){if(!s.destroyed)s.f();return}beforeForestShadows(s)};
+const beforeForestLampBounds=sceneryRenderBounds;
 
+sceneryRenderBounds=function(s){if(s.forestLamp)return solidRenderBounds(s.x-12,Math.min(s.y,s.lightY)-8,24,Math.abs(s.lightY-s.y)+16,0,132);return beforeForestLampBounds(s)};
 
 // Capture the real approach at the replay's existing 12 Hz, retaining only 2s.
 let forestApproach=[],forestApproachCapture=-Infinity,forestHistoryPriming=false;
@@ -6567,17 +6930,23 @@ function recordForestApproach(force=false){
   forestApproachCapture=worldTime;forestApproach.push(captureReplayFrame(worldTime));
   while(forestApproach.length>1&&forestApproach[1].worldTime<worldTime-2)forestApproach.shift();
 }
-const beforeForestHistoryRecord=recordReplayFrame;recordReplayFrame=function(dt,force=false){
+const beforeForestHistoryRecord=recordReplayFrame;
+
+recordReplayFrame=function(dt,force=false){
   if(activeMap===2&&state==='ready'){recordForestApproach(force);return}
   beforeForestHistoryRecord(dt,force);
 };
-const beforeForestHistoryStart=startReplayRecording;startReplayRecording=function(){
+const beforeForestHistoryStart=startReplayRecording;
+
+startReplayRecording=function(){
   if(activeMap!==2){beforeForestHistoryStart();return}
   const origin=worldTime-2;
   replayFrames=forestApproach.map(f=>({...f,time:Math.max(0,f.worldTime-origin)}));
   lastReplayCapture=-1;replayCaptureInterval=1/12;recordReplayFrame(0,true);
 };
-const beforeForestHistoryRound=initializeMapRound;initializeMapRound=function(){
+const beforeForestHistoryRound=initializeMapRound;
+
+initializeMapRound=function(){
   beforeForestHistoryRound();forestApproach=[];forestApproachCapture=-Infinity;
   if(activeMap!==2)return;
   recordForestApproach(true);
@@ -6615,9 +6984,13 @@ function updateForestLossOfControl(dt){
     c.vy+=clamp(desired-c.vy,-240*dt,240*dt);
   }
 }
-const beforeForestWeaveMotion=updateMapBeforeMotion;updateMapBeforeMotion=function(dt){beforeForestWeaveMotion(dt);updateForestLossOfControl(dt)};
+const beforeForestWeaveMotion=updateMapBeforeMotion;
+
+updateMapBeforeMotion=function(dt){beforeForestWeaveMotion(dt);updateForestLossOfControl(dt)};
 // Narrow posts and their ground-level bases get independent depth entries.
-const beforeForestLampLayers=appendGroundedScenery;appendGroundedScenery=function(objects,s){
+const beforeForestLampLayers=appendGroundedScenery;
+
+appendGroundedScenery=function(objects,s){
   beforeForestLampLayers(objects,s);
   if(s.forestLamp&&SUN.night){const bounds=solidRenderBounds(s.lightX-10,s.lightY-6,20,12,115,12);objects.push({bounds,depth:sceneObjectBoundsDepth(bounds),draw:()=>drawNightLamp(s),sceneryOwner:s})}
 };
@@ -6640,7 +7013,9 @@ function drawForestLogPile(s){
   }
   faces.sort((a,b)=>replayView?b.depth-a.depth:a.depth-b.depth);for(const f of faces)poly(f.p,f.color);
 }
-const beforeForestDetails=buildForestRoad;buildForestRoad=function(){
+const beforeForestDetails=buildForestRoad;
+
+buildForestRoad=function(){
   beforeForestDetails();
   for(let i=0;i<22;i++){
     const x=-750+seeded(i+121,citySeed)*1500,side=i%2?1:-1,r=11+seeded(i+122,citySeed)*11;
@@ -6651,11 +7026,16 @@ const beforeForestDetails=buildForestRoad;buildForestRoad=function(){
   for(const [x,y]of [[-560,-195],[-200,200],[275,-196],[615,202]])addMapScenery({x,y,w:92,d:48,h:30,forestLogs:true,category:'forestLogs',material:'wood'},rect(x-46,y-24,92,48),drawForestLogPile);
   navRevision++;navCache=null;
 };
-const beforeForestDetailShadows=castScenerySunShadow;castScenerySunShadow=function(s){if(s.forestStone||s.forestLogs){if(!s.destroyed)s.f();return}beforeForestDetailShadows(s)};
+const beforeForestDetailShadows=castScenerySunShadow;
 
+castScenerySunShadow=function(s){if(s.forestStone||s.forestLogs){if(!s.destroyed)s.f();return}beforeForestDetailShadows(s)};
 
-const beforeForestGateRound=initializeMapRound;initializeMapRound=function(){forestTriggerArmed=false;beforeForestGateRound()};
-const beforeForestGateMotion=updateMapBeforeMotion;updateMapBeforeMotion=function(dt){
+const beforeForestGateRound=initializeMapRound;
+
+initializeMapRound=function(){forestTriggerArmed=false;beforeForestGateRound()};
+const beforeForestGateMotion=updateMapBeforeMotion;
+
+updateMapBeforeMotion=function(dt){
   beforeForestGateMotion(dt);
   if(activeMap!==2||state!=='ready'||!forestTriggerArmed)return;
   const c=closestForestVehicle();
@@ -6664,17 +7044,22 @@ const beforeForestGateMotion=updateMapBeforeMotion;updateMapBeforeMotion=functio
   if(c&&forestTriggerArrival(c)<=dt+1e-6)beginForestVehicleChaos(c);
 };
 
-
 // Reduce all dimensions of the first forest row; leave the distant canopy tall.
-const beforeSmallerForestTrees=buildForestRoad;buildForestRoad=function(){
+const beforeSmallerForestTrees=buildForestRoad;
+
+buildForestRoad=function(){
   beforeSmallerForestTrees();
   for(const s of scenery)if(s.forestTree&&Math.abs(s.y)<270){
     s.roadsideScale=.7;s.h*=.7;s.crownRadius*=.7;s.w*=.7;s.d*=.7;
     for(const b of s.colliders||[]){b.x=s.x+(b.x-s.x)*.7;b.y=s.y+(b.y-s.y)*.7;b.w*=.7;b.d*=.7;b.zMax*=.7}
   }
 };
-const beforeForestDensity=trafficInterval;trafficInterval=function(){const interval=beforeForestDensity();return activeMap===2?interval/1.2:interval};
-const beforeForestInitialDensity=reduceInitialTraffic;reduceInitialTraffic=function(){
+const beforeForestDensity=trafficInterval;
+
+trafficInterval=function(){const interval=beforeForestDensity();return activeMap===2?interval/1.2:interval};
+const beforeForestInitialDensity=reduceInitialTraffic;
+
+reduceInitialTraffic=function(){
   beforeForestInitialDensity();if(activeMap!==2)return;
   const target=Math.round(cars.length*1.2);
   for(const lane of [-96,-32,32,96])for(let x=-1010;x<1040&&cars.length<target;x+=71)spawnCar(x,lane,lane<0?1:-1);
@@ -6691,7 +7076,9 @@ function updateForestOpposingSlide(dt){
     if(sign*(c.y-c.forestOppositeY)>=0){c.forestCrossing=false;c.omega*=.3}
   }
 }
-const beforeOppositeForestMotion=updateMapBeforeMotion;updateMapBeforeMotion=function(dt){beforeOppositeForestMotion(dt);updateForestOpposingSlide(dt)};
+const beforeOppositeForestMotion=updateMapBeforeMotion;
+
+updateMapBeforeMotion=function(dt){beforeOppositeForestMotion(dt);updateForestOpposingSlide(dt)};
 function positionLateAvalancheRocks(){
   const used=[];
   for(const c of cars)if(c.delayedRock){
@@ -6721,9 +7108,15 @@ function drawJoker(p){
   for(const v of [-2,2]){line(q(4.5,v-.7,27),q(4.5,v+.7,27),'#33343b',.8);line(q(-1,v,29),q(-3,v,33),'#369d48',1.8)}
   line(q(4.7,-2.6,24),q(4.7,2.6,24),'#c44654',1.1);
 }
-const beforeJokerPerson=pedestrian;pedestrian=function(p){if(p.joker)drawJoker(p);else beforeJokerPerson(p)};
-const beforeJokerBounds=personRenderBounds;personRenderBounds=function(p){if(p.joker&&!p.fallen)return solidRenderBounds(p.x-12,p.y-12,24,24,p.z||0,36);return beforeJokerBounds(p)};
-const beforePolishedMapRound=initializeMapRound;initializeMapRound=function(){
+const beforeJokerPerson=pedestrian;
+
+pedestrian=function(p){if(p.joker)drawJoker(p);else beforeJokerPerson(p)};
+const beforeJokerBounds=personRenderBounds;
+
+personRenderBounds=function(p){if(p.joker&&!p.fallen)return solidRenderBounds(p.x-12,p.y-12,24,24,p.z||0,36);return beforeJokerBounds(p)};
+const beforePolishedMapRound=initializeMapRound;
+
+initializeMapRound=function(){
   beforePolishedMapRound();
   if(activeMap===4)positionLateAvalancheRocks();
   if(activeMap===1){
@@ -6759,7 +7152,9 @@ function drawCanalJunk(s){
     }
   }finally{ctx.restore()}
 }
-const beforeDirtyCathedralCanal=buildCathedralCanal;buildCathedralCanal=function(){
+const beforeDirtyCathedralCanal=buildCathedralCanal;
+
+buildCathedralCanal=function(){
   beforeDirtyCathedralCanal();
   for(let i=0;i<18;i++){
     let x=-760+i*87;if(Math.abs(x)<145)x+=x<0?-160:160;
@@ -6768,14 +7163,21 @@ const beforeDirtyCathedralCanal=buildCathedralCanal;buildCathedralCanal=function
     addMapScenery(s,rect(x-10,y-10,20,20),drawCanalJunk);
   }
 };
-const beforeCanalJunkBounds=sceneryRenderBounds;sceneryRenderBounds=function(s){if(s.canalJunk)return solidRenderBounds(s.x-11,s.y-11,22,22,s.z,s.h+2);return beforeCanalJunkBounds(s)};
-const beforeCanalJunkShadow=castScenerySunShadow;castScenerySunShadow=function(s){if(!s.canalJunk)beforeCanalJunkShadow(s)};
+const beforeCanalJunkBounds=sceneryRenderBounds;
 
+sceneryRenderBounds=function(s){if(s.canalJunk)return solidRenderBounds(s.x-11,s.y-11,22,22,s.z,s.h+2);return beforeCanalJunkBounds(s)};
+const beforeCanalJunkShadow=castScenerySunShadow;
 
-const beforeForestArrivalBudget=resetAccidentView;resetAccidentView=function(){beforeForestArrivalBudget();if(activeMap===2)postCrashLimit=Math.round(postCrashLimit*1.2)};
+castScenerySunShadow=function(s){if(!s.canalJunk)beforeCanalJunkShadow(s)};
+
+const beforeForestArrivalBudget=resetAccidentView;
+
+resetAccidentView=function(){beforeForestArrivalBudget();if(activeMap===2)postCrashLimit=Math.round(postCrashLimit*1.2)};
 
 // The same track coordinates
 // drive the cars, the trigger, the kerbs and both camera views.
+
+/* ==================== FASE 1 — STOCK CAR ==================== */
 const stockTrack = {start:-830, end:830, gate:-830*2/3, incident:0, reactionTime:1, edge:83, lanes:[-49,0,49], barrier:225};
 const stockPit={x:310,w:316,d:65,offset:-252,bays:4};
 const stockPitAngle=Math.atan2(stockCenter(stockPit.x+stockPit.w)-stockCenter(stockPit.x),stockPit.w);
@@ -7764,6 +8166,8 @@ function updateStockRollover(c,dt){
 }
 
 // The long axis points toward the foreground, with the bend on the near half.
+
+/* ==================== FASE 2 — RALLY ==================== */
 const rallyRoute={start:-1100,end:830,width:151*.60,gate:-110,incident:0,lanes:[-33,31],reactionTime:1.5};
 const rallyLiveCamera={x:1630,y:106,z:746,focal:1};
 const rallyLiveTarget={x:-178,y:-36,z:0};
@@ -8426,6 +8830,8 @@ function rallyDust(c){
 }
 
 // A compact diorama of the Eau Rouge / Raidillon left-right-left climb.
+
+/* ==================== FASE 3 — F1 SPA ==================== */
 const spaRoute={start:-1100,end:1040,half:107,gate:-80,lanes:[-43,39],reaction:.82};
 const spaCamera={x:1760,y:640,z:1120,focal:1};
 const spaTarget={x:-95,y:0,z:64};
@@ -8438,7 +8844,7 @@ const spaRight=(()=>{
 })();
 const spaUp=[spaRight[1]*spaForward[2],-spaRight[0]*spaForward[2],spaRight[0]*spaForward[1]-spaRight[1]*spaForward[0]];
 const spaCarScale=.8;
-let spaSerial=0,spaArmed=false,spaGround=null,spaGroundKey='',spaMeshes=new Map(),spaTireWalls=[],spaFlightStart=0,spaLastPassSound=-99;
+let spaSerial=0,spaArmed=false,spaGround=null,spaGroundKey='',spaMeshes=new Map(),spaTireWalls=[],spaFlightStart=0,spaLastPassSound=-99,spaFloodlights=[];
 const spaPole={x:970,offset:-222,height:164};
 function spaPolePosition(){const y=spaY(spaPole.x)+spaPole.offset;return{x:spaPole.x,y,z:spaHeight(spaPole.x,y)}}
 function spaSmooth(x,a,b){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
@@ -8462,7 +8868,7 @@ function projectSpa(x,y,z){
 function fitSpaCamera(){
   const points=[];
   for(const x of [-1100,1040])for(const y of [-650,650])for(const z of [-40,spaHeight(x,y)])points.push(spaUnitProject(x,y,z));
-  for(const s of scenery)points.push(spaUnitProject(s.x,s.y,(s.ground||0)+(s.h||0)));
+  for(const s of scenery)if(!s.spaFloodlight)points.push(spaUnitProject(s.x,s.y,(s.ground||0)+(s.h||0)));
   const x0=Math.min(...points.map(p=>p.x)),x1=Math.max(...points.map(p=>p.x));
   const y0=Math.min(...points.map(p=>p.y)),y1=Math.max(...points.map(p=>p.y));
   spaCamera.focal=Math.min(W*.94/(x1-x0),H*.88/(y1-y0));
@@ -8515,6 +8921,7 @@ function spaGroundArt(){
     spaRibbon(x,Math.min(x+60+seeded(i,54)*120,1040),v,v+.8,'#252e3060',.29);
   }
   for(let row=0;row<2;row++)for(let i=0;i<14;i++)spaRibbon(spaRoute.gate+row*5,spaRoute.gate+row*5+5,-100+i*14,-86+i*14,(i+row)%2?'#b0b4ad':'#555f59',.49);
+  if(SUN.night)drawSpaFloodlightPools();
   for(const s of scenery)if(s.spaBackdrop)s.f();
 }
 function drawSpaGround(){
@@ -8597,7 +9004,56 @@ function buildSpaStage(){
     });
   }
   buildSpaTires();
+  buildSpaFloodlights();
   if(sizedActiveMap===3)fitSpaCamera();
+}
+function buildSpaFloodlights(){
+  spaFloodlights=[];
+  for(const side of [-1,1])for(const x of [-910,-460,-10,440,890]){
+    const offset=side<0?-410:215,y=spaY(x)+offset,ground=spaHeight(x,y),lightY=y-side*32;
+    const s={x,y,w:18,d:18,h:192,ground,side,lightX:x,lightY,lightZ:ground+180,
+      spaFloodlight:true,category:'spaFloodlight',indestructible:true,colliders:[]};
+    spaFloodlights.push(s);addMapScenery(s,rect(x-25,y-45,50,90),drawSpaFloodlight);
+  }
+}
+function drawSpaFloodlight(s){
+  const {x,y,ground:g}=s,z=s.lightZ;
+  box(x-7,y-7,14,14,5,'#adb4aa','#65756e','#87948b',g);
+  box(x-2.2,y-2.2,4.4,4.4,178,'#9ba9a5','#647c79','#83938d',g+4);
+  line([x,y,z-12],[x,s.lightY,z],'#94a7a1',3);
+  line([x-23,s.lightY,z],[x+23,s.lightY,z],'#8a9c95',3);
+  for(const dx of [-17,0,17]){
+    box(x+dx-6,s.lightY-4,12,8,8,'#6b7b78','#3e5352','#506763',z-3);
+    poly([[x+dx-5,s.lightY-4,z-3],[x+dx+5,s.lightY-4,z-3],[x+dx+5,s.lightY+4,z-5],[x+dx-5,s.lightY+4,z-5]],SUN.night?'#ecf5e9':'#bac8c1');
+    if(SUN.night)glowAt(x+dx,s.lightY,z-3,12,'#e8f4ef',.72);
+  }
+}
+function drawSpaFloodlightPools(){
+  ctx.save();ctx.globalCompositeOperation='screen';
+  for(const s of spaFloodlights){
+    const x=clamp(s.x+65,spaRoute.start+40,spaRoute.end-40),y=spaY(x)+s.side*22;
+    const point=(u,v)=>{const a=clamp(x+u,spaRoute.start,spaRoute.end),b=spaY(a)+s.side*22+v;return[a,b,spaHeight(a,b)+.65]};
+    let ring=Array.from({length:30},(_,i)=>{const a=i*TAU/30;return point(Math.cos(a)*230,Math.sin(a)*125)});
+    if(replayView)ring=clipSecurityPolygon(ring);
+    if(ring.length<3)continue;
+    ctx.save();ctx.beginPath();ring.forEach((q,i)=>{const p=project(...q);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.closePath();ctx.clip();
+    const p=project(x,y,spaHeight(x,y)+.65),u=project(...point(230,0)),v=project(...point(0,125));
+    ctx.transform(u.x-p.x,u.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);
+    const glow=ctx.createRadialGradient(0,0,0,0,0,1);glow.addColorStop(0,'#e6f1e54a');glow.addColorStop(.5,'#d4e5df23');glow.addColorStop(1,'#d4e5df00');
+    ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  }
+  ctx.restore();
+}
+function spaFloodlightContribution(x,y,z,nx,ny,nz){
+  if(!SUN.night||!Number.isFinite(x+y+z))return 0;
+  let value=0;
+  for(const s of spaFloodlights){
+    const dx=s.lightX-x,dy=s.lightY-y,dz=s.lightZ-z,range=Math.hypot(dx,dy);
+    if(range>410||dz< -8)continue;
+    const distance=Math.hypot(range,dz),facing=Math.max(.08,(dx*nx+dy*ny+dz*nz)/Math.max(1,distance));
+    value+=Math.max(0,1-range/410)**1.6*facing*.66;
+  }
+  return Math.min(.82,value);
 }
 function makeSpaCar(x,lane){
   const c=makeCar(x,spaY(x)+spaRoute.lanes[lane],Math.atan(spaSlope(x)),stockPaint[spaSerial%12][0],'formula');
@@ -8970,6 +9426,8 @@ function updateSpaTires(){
   }
 }
 
+
+/* ==================== INTEGRAÇÃO DAS FASES COM O MOTOR COMPARTILHADO ==================== */
 const beforeStockCity=generateMatchCity;
 generateMatchCity=function(){
   if(activeMap!==3&&spaGround){spaGround.width=1;spaGround.height=1;spaGround=null;spaGroundKey=''}
@@ -9053,6 +9511,13 @@ setLightingPreset=function(name){
   beforeSpaLights(name);
   if(activeMap===3){SUN.ambient=SUN.night?.63:.86;SUN.tint=SUN.night?[.87,.94,1.03]:[1.01,1.02,1.0];sunColorCache.clear()}
 };
+const beforeSpaVehicleLights=vehicleLightLayout;
+vehicleLightLayout=function(c){
+  if(c.kind==='formula')return {front:[],rear:c.exploded?[]:[{model:c,u:-45,v:0,z:13,width:1.6}]};
+  return beforeSpaVehicleLights(c);
+};
+const beforeSpaLocalLight=nightLampContribution;
+nightLampContribution=function(x,y,z,nx,ny,nz){return activeMap===3?spaFloodlightContribution(x,y,z,nx,ny,nz):beforeSpaLocalLight(x,y,z,nx,ny,nz)};
 const beforeSpaCarPoint=carPoint;
 carPoint=function(c,u,v,z=0){
   if(c.kind==='formula'&&c.spaPitch){const co=Math.cos(c.spaPitch),si=Math.sin(c.spaPitch),x=u,h=z-12;u=x*co-h*si;z=12+x*si+h*co}
@@ -9170,7 +9635,15 @@ updateStockRollover=function(c,dt){
 };
 $('stockTrigger').addEventListener('click',launch);
 
-newMatch();installViewportGuards();resize();updateSoundUI();requestAnimationFrame(frame);
+newMatch();
+
+installViewportGuards();
+
+resize();
+
+updateSoundUI();
+
+requestAnimationFrame(frame);
 })();
 </script>
 </body></html>
