@@ -7212,10 +7212,6 @@ function stockGroundArt(){
     const off=side*(129+seeded(i,102)*85),len=3+seeded(i,103)*9;
     stockSegment(x,len,off,2+seeded(i,104)*3,['#878775','#bcab89','#938571'][i%3],.32);
   }
-  for(let i=0;i<11;i++){
-    const off=-62+seeded(i,211)*127,x=-655+seeded(i,212)*780;
-    stockRibbon(x,x+36+seeded(i,213)*135,off,off+1.6,'#3c41424a',.36);
-  }
   for(const side of [-1,1]){
     const inner=side<0?-edge-12:edge;
     stockRibbon(start,end,side*edge-1.1,side*edge+1.1,'#ebebe0',.43);
@@ -8293,17 +8289,6 @@ function drawRallyTerrain(){
   rallyRibbon(start,end,-width-23,width+23,.15,'#8b7d5d');
   rallyRibbon(start,end,-width,width,.19,'#a68b68');
   rallyRibbon(start,end,-width+7,width-8,.22,'#b19a75');
-  rallyRibbon(start,end,-70,-13,.25,'#978364');
-  rallyRibbon(start,end,12,74,.25,'#a28b69');
-  for(let i=0;i<4;i++){
-    const v=[-47,-20,17,45][i];
-    rallyRibbon(start,end,v,v+4,.30,'#77695568');
-    rallyRibbon(start,end,v+4,v+9,.31,'#b39c804a');
-    for(let j=0;j<13;j++){
-      const x=-810+seeded(i*17+j,582)*1530,span=25+seeded(j,i+3)*85;
-      rallyRibbon(x,Math.min(end,x+span),v-2+seeded(j,635)*7,v+1+seeded(j,635)*7,.33,'#655a4850');
-    }
-  }
   for(let i=0;i<245;i++){
     const x=start+8+seeded(i,601)*(end-start-14),v=(seeded(i,603)-.5)*218,dx=1+seeded(i,605)*4,w=1+seeded(i,606)*4;
     poly([rallyPoint(x,v,.37),rallyPoint(x+dx,v+w,.37),rallyPoint(x+dx*.6,v+w*1.8,.37),rallyPoint(x-1,v+w,.37)],
@@ -8945,10 +8930,6 @@ function spaGroundBase(){
     const start=side<0?-spaRoute.half-14:spaRoute.half;
     for(let x=-1100;x<1040;x+=22)spaRibbon(x,Math.min(x+22,1040),start,start+14,Math.floor((x+1100)/22)%2?'#c2a941':'#b84b3c',.36);
     spaRibbon(-1100,1040,side*spaRoute.half-1,side*spaRoute.half+1,'#dddccc',.43);
-  }
-  for(let i=0;i<28;i++){
-    const x=-1040+seeded(i,citySeed+83)*1960,v=(seeded(i,72)-.5)*166;
-    spaRibbon(x,Math.min(x+60+seeded(i,54)*120,1040),v,v+.8,'#252e3060',.29);
   }
   for(let row=0;row<2;row++)for(let i=0;i<14;i++)spaRibbon(spaRoute.gate+row*5,spaRoute.gate+row*5+5,-100+i*14,-86+i*14,(i+row)%2?'#b0b4ad':'#555f59',.49);
 
@@ -11491,14 +11472,38 @@ buildSpaStage=function(){
 const raceProfiles={
   stock:{scale:[1,.88,.86],l:75,w:32,h:21.5,mass:1.35},
   formula:{scale:[.86,.56,.56],l:88,w:32.5,h:16.3,mass:.82},
-  classic:{scale:[.68,.49,.55],l:57.2,w:25.5,h:16.5,mass:.57},
+  classic:{scale:[.816,.588,.66],l:68.64,w:30.6,h:19.8,mass:.57},
   rally:{scale:[1.04,1.04,.90],l:67.7,w:33.8,h:25.8,mass:1.14}
 };
+// Additional size adjustment shared by every stage and replay.
+for(const type of ['formula','classic']){
+  const profile=raceProfiles[type];profile.scale=profile.scale.map(value=>value*1.10);
+  profile.l*=1.10;profile.w*=1.10;profile.h*=1.10;
+}
+const raceVehicleSpeedFactor=.90;
 const raceSectionKmh={1:{stock:145,formula:185,classic:135},2:{rally:110},3:{stock:175,formula:230,classic:180},5:{stock:130,rally:120},6:{stock:190,formula:250,classic:205},7:{stock:190,classic:205}};
+// A skid or collision alone does not leave rubber: the brakes must be applied.
+updateBrakeMarks=function(c,dt){
+  const x=c.x,y=c.y,speed=Math.hypot(c.vx,c.vy),floor=c.raceClass?raceFloor(c):0;
+  c.skidPreviousSpeed=speed;
+  const braking=!!(c.braking||c.aftermathBraking),grounded=!c.rollover&&!c.offCliff&&!c.sunk&&!c.rock&&!c.tram&&c.z-floor<2.5&&(c.kind!=='rallyCar'||c.rallyGrounded);
+  if(!braking||!grounded||speed<14||!skidRoadPoint(x,y)){c.skidAnchorX=x;c.skidAnchorY=y;c.brakeMarkActive=false;return}
+  if(!c.brakeMarkActive||c.skidAnchorX===undefined){c.skidAnchorX=x;c.skidAnchorY=y;c.brakeMarkActive=true;return}
+  const distance=Math.hypot(x-c.skidAnchorX,y-c.skidAnchorY);if(distance<7)return;
+  if(distance<35){
+    const angle=Math.atan2(y-c.skidAnchorY,x-c.skidAnchorX),nx=-Math.sin(c.angle),ny=Math.cos(c.angle),offset=(c.raceWidth||c.w)*.32;
+    for(const side of [-1,1]){
+      const x0=c.skidAnchorX+nx*offset*side,y0=c.skidAnchorY+ny*offset*side,x1=x+nx*offset*side,y1=y+ny*offset*side;
+      if(skidRoadPoint(x0,y0)&&skidRoadPoint(x1,y1))marks.push({x:x0,y:y0,x2:x1,y2:y1,z:raceFloor(c,x0,y0)+.65,z2:raceFloor(c,x1,y1)+.65,a:angle,width:c.mass>2?3.2:2.4,opacity:.42,persistent:true,life:1,brakeMark:true});
+    }
+    if(marks.length>MAX_BRAKE_MARKS)marks.splice(0,marks.length-MAX_BRAKE_MARKS);
+  }
+  c.skidAnchorX=x;c.skidAnchorY=y;
+};
 let circuitFleet='stock';
 function calibrateRaceCar(c,type,reset=false){
   if(!c||c.stockService||c.safetyCar)return c;
-  const p=raceProfiles[type],old=c.cruise||1,kmh=(raceSectionKmh[activeMap]?.[type]||140)*(1+((c.stockNumber||c.spaNumber||10)%7-3)*.009);
+  const p=raceProfiles[type],old=c.cruise||1,kmh=(raceSectionKmh[activeMap]?.[type]||140)*(1+((c.stockNumber||c.spaNumber||10)%7-3)*.009)*raceVehicleSpeedFactor;
   c.raceClass=type;c.raceScale=p.scale;c.modelScale=1;c.l=p.l;c.w=p.w;c.h=p.h;c.mass=p.mass;
   c.raceWidth=p.w;c.raceLength=p.l;c.raceKmh=kmh;
   if(reset||!c.raceSpeedApplied){c.cruise=kmh*16/3.6;const ratio=c.cruise/old;c.vx*=ratio;c.vy*=ratio;c.raceSpeedApplied=true}
@@ -11759,6 +11764,79 @@ drawRallyTerrain=function(){
     rallyRibbon(hill.start,hill.start+hill.length,side*rallyRoute.width+side*2,side*rallyRoute.width+side*10,.5,'#c3ac82');
     for(let i=1;i<6;i++){const x=hill.start+hill.length*i/6,v=side*(rallyRoute.width+15);line(rallyPoint(x,v,.55),rallyPoint(x+8,v+side*28,.55),'#746b4f80',1)}
   }
+};
+
+// Low drone footage needs the opaque heightfield painted from far to near.
+// These tiles have no overlapping base/road layers to show through a crest.
+let rallySolidTerrainSerial=-1,rallySolidTerrain=[];
+function drawSolidRallyReplayTerrain(){
+  if(rallySolidTerrainSerial!==citySerial){
+    rallySolidTerrain=[];const width=rallyRoute.width,rows=[-640,-265,-219,-181,-145,-width-23,-width,-width+7,0,width-8,width,width+23,145,181,219,265,640];
+    for(let x=-1260;x<935;x+=12){
+      const b=Math.min(935,x+12);
+      for(let i=1;i<rows.length;i++){
+        const lo=rows[i-1],hi=rows[i],middle=Math.abs((lo+hi)/2),color=middle>width+23?'#696d50':middle>width?'#8b7d5d':middle>width-8?'#a68b68':'#b19a75';
+        const at=(u,v)=>rallyGroundPoint(u,clamp(rallyRoadY(u)+v,-550,530),.25);
+        rallySolidTerrain.push({x:(x+b)/2,points:[at(x,lo),at(b,lo),at(b,hi),at(x,hi)],color});
+      }
+    }
+    rallySolidTerrain.sort((a,b)=>b.x-a.x);rallySolidTerrainSerial=citySerial;
+  }
+  box(-1260,-550,2195,1080,25,'#62694d','#35483a','#4f5842',-26);
+  spaSurfaceLightKey=[SUN.key,SUN.ambient,SUN.tint.join(',')].join('|');
+  for(const f of rallySolidTerrain)drawSpaWorldFace(f);
+  const gate=rallyRoute.gate,width=rallyRoute.width;
+  for(const side of [-1,1]){const [x,y,z]=rallyPoint(gate,side*(width+8));box(x-2.8,y-3.6,5.6,7.2,26,'#c7a168','#8f6345','#a67b54',z+.42);box(x-3,y-3.7,6,7.4,6,'#ead9b8','#b49f80','#c9b48f',z+18)}
+  for(const s of scenery)if(s.rallyBackdrop){
+    const p=projectedRenderBounds(sceneryRenderBounds(s));if(p.right<0||p.left>W||p.bottom<0||p.top>H||securityDepth(s.x,s.y,s.ground+s.h*.5)<35)continue;
+    withRallyHillOcclusion(s.x,()=>{if(s.rallyVariation!==0&&Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>350)drawOriginsDistantTree(s);else drawRallyTreeOnTerrain(s)});
+  }
+}
+const beforeOpaqueRallyTerrain=drawRallyTerrain;
+drawRallyTerrain=function(){if(activeMap===2&&replayView)drawSolidRallyReplayTerrain();else beforeOpaqueRallyTerrain()};
+
+// Vector silhouettes hide only the portion behind a hill, retaining airborne
+// cars and tree crowns above it. Two shared masks per camera pose are sufficient.
+let rallyHillMaskKey='',rallyHillMasks=[];
+function rallyReplayHillMasks(){
+  if(activeMap!==2||!replayView)return [];
+  const key=[citySerial,W,H,SECURITY_POLE.x,SECURITY_POLE.y,SECURITY_POLE.z,cameraForward.x,cameraForward.y,cameraForward.z].join('|');
+  if(rallyHillMaskKey===key)return rallyHillMasks;rallyHillMaskKey=key;rallyHillMasks=[];
+  for(const hill of rallyHills){
+    const x=hill.start+hill.length*.5;if(x<SECURITY_POLE.x+38)continue;
+    const ridge=[];let valid=true;
+    for(let y=-550;y<=530;y+=15){const p=project(x,y,rallyHeight(x,y)+.1);if(p.depth<35){valid=false;break}ridge.push(p)}
+    if(!valid||ridge.length<2)continue;
+    const hidden=new Path2D();ridge.forEach((p,i)=>i?hidden.lineTo(p.x,p.y):hidden.moveTo(p.x,p.y));
+    hidden.lineTo(ridge.at(-1).x,H*8);hidden.lineTo(ridge[0].x,H*8);hidden.closePath();
+    const visible=new Path2D();visible.rect(-W*8,-H*8,W*17,H*17);visible.addPath(hidden);rallyHillMasks.push({x,visible});
+  }
+  return rallyHillMasks;
+}
+function withRallyHillOcclusion(x,draw){
+  const masks=rallyReplayHillMasks().filter(m=>x>m.x+2);if(!masks.length){draw();return}
+  ctx.save();try{for(const m of masks)ctx.clip(m.visible,'evenodd');draw()}finally{ctx.restore()}
+}
+const beforeRallySolidObjects=collectSceneObjects;
+collectSceneObjects=function(scene){
+  const objects=beforeRallySolidObjects(scene);if(activeMap!==2||!replayView||shadowPass)return objects;
+  return objects.map(o=>{if(!o.bounds)return o;const x=(o.bounds.minX+o.bounds.maxX)/2,draw=o.draw;return {...o,draw:()=>withRallyHillOcclusion(x,draw)}});
+};
+
+// Stored heights keep braking traces on the actual road in live view/replay.
+drawSkidMarks=function(list){
+  const masks=rallyReplayHillMasks(),groups=new Map();
+  for(const m of list){
+    if(!m.brakeMark||!mapPointInside(m.x,m.y,15)||!mapPointInside(m.x2,m.y2,15))continue;
+    const x=(m.x+m.x2)/2,mask=masks.reduce((bits,h,i)=>bits|(x>h.x+2?1<<i:0),0),key=mask+'|'+m.width;
+    if(!groups.has(key))groups.set(key,{mask,width:m.width,list:[]});groups.get(key).list.push(m);
+  }
+  ctx.save();
+  try{for(const group of groups.values()){
+    ctx.save();for(let i=0;i<masks.length;i++)if(group.mask&(1<<i))ctx.clip(masks[i].visible,'evenodd');ctx.beginPath();let count=0;
+    for(const m of group.list){const z=m.z??.65,z2=m.z2??.65;if(replayView&&(securityDepth(m.x,m.y,z)<35||securityDepth(m.x2,m.y2,z2)<35))continue;const a=project(m.x,m.y,z),b=project(m.x2,m.y2,z2);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);count++}
+    if(count){ctx.globalAlpha=.42;ctx.strokeStyle=sunlitColor('#101c20',0,0,1);ctx.lineWidth=group.width*scale;ctx.stroke()}ctx.restore();
+  }}finally{ctx.restore()}
 };
 
 newMatch();
