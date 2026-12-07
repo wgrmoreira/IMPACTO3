@@ -10981,6 +10981,13 @@ driveStockTraffic=function(dt){
     c.braking=c.vx<vx-10*dt;if(c.braking)c.stockBrakeAt??=elapsed;
   }
 };
+// Historic cars cast no ground shadows, in either live play or film replays.
+const beforeClassicCarSunShadow=castVehicleSunShadow;
+castVehicleSunShadow=function(c){if(activeMap!==7)beforeClassicCarSunShadow(c)};
+const beforeClassicCarContactShadow=drawContactOcclusion;
+drawContactOcclusion=function(scene){beforeClassicCarContactShadow(activeMap===7?{...scene,cars:[]}:scene)};
+const beforeClassicCarLampShadow=drawNightGroundLights;
+drawNightGroundLights=function(scene){beforeClassicCarLampShadow(activeMap===7?{...scene,cars:[]}:scene)};
 
 newMatch();
 
