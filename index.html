@@ -8548,7 +8548,12 @@ function updateRallyDrone(dt){
   }
   // Patrol waypoints depend only on flight time, never on a car or wreck.
   const time=worldTime-(d.flightStart??0);
-  const fieldX=activeMap===5?-510+170*Math.sin(time*.16-.448):-80+760*Math.sin(time*.16-.448);
+  let fieldX=activeMap===5?-510+170*Math.sin(time*.16-.448):-80+760*Math.sin(time*.16-.448);
+  if(activeMap===5&&state==='running'){
+    d.originsApproachStart??=d.x;
+    const stop=originsRoute.incident+90,travel=Math.max(0,elapsed)*105;
+    fieldX=Math.min(stop,d.originsApproachStart+travel);
+  }
   const off=Math.sin(time*.64)*48+Math.sin(time*.27)*11;
   const targetY=rallyRoadY(fieldX)+off;
   d.vx=clamp((fieldX-d.x)*4,-135,135);d.vy=clamp((targetY-d.y)*4,-85,85);
@@ -9185,7 +9190,7 @@ function driveSpaTraffic(dt){
     const current=c.y-spaY(c.x),steer=c.spaLateAvoidAt!==undefined?c.spaEscapeAssist?Math.min(260,100+(elapsed-c.spaLateAvoidAt)*320):Math.min(112,26+(elapsed-c.spaLateAvoidAt)*165):c.spaAvoidAt===undefined?130:Math.min(144,30+(elapsed-c.spaAvoidAt)*180);
     c.vy=spaSlope(c.x)*c.vx+clamp((offset-current)*4.2,-steer,steer);
     c.angle=Math.atan2(c.vy,Math.max(140,c.vx));c.braking=c.vx<old-10*dt;
-    if(firstCrashAt!==null&&c.spaWasBehindCrash&&!c.spaPassed&&!c.spaHit&&c.x>spaRoute.gate+430){c.spaPassed=true;spaPassSound(c)}
+    if(firstCrashAt!==null&&c.spaWasBehindCrash&&!c.spaPassed&&!c.spaHit&&c.damage===0&&c.x>spaRoute.end-170){c.spaPassed=true;spaPassSound(c)}
     if(spaArmed&&c.x<spaRoute.gate&&c.vx>0){
       const eta=(spaRoute.gate-c.x)/c.vx;if(eta<arrival){chosen=c;arrival=eta}
     }
@@ -9376,7 +9381,7 @@ function spaHelicopterAt(){
     hoverPitch:Math.sin(t*3)*.025,hoverBank:Math.sin(t*2)*.04,h:54,helicopter:true};
 }
 function spaPassSound(c){
-  if(!soundOn||!audio||audio.state!=='running'||worldTime-spaLastPassSound<.36)return;
+  if(c.spaHit||c.damage>0||c.affected||!c.spaWasBehindCrash||c.x<=spaRoute.end-170||!soundOn||!audio||audio.state!=='running'||worldTime-spaLastPassSound<.36)return;
   spaLastPassSound=worldTime;c.spaPassSoundAt=worldTime;
   const now=audio.currentTime,g=audio.createGain(),filter=audio.createBiquadFilter();
   filter.type='lowpass';filter.frequency.setValueAtTime(2300,now);filter.frequency.linearRampToValueAtTime(900,now+.7);
@@ -9469,7 +9474,7 @@ function updateSpaTires(){
 
 /* ==================== FASE 4 — RALLY ORIGINS ==================== */
 const originsDefaults={route:{...rallyRoute},hills:rallyHills.map(h=>({...h})),camera:{...rallyLiveCamera},target:{...rallyLiveTarget}};
-const originsRoute={start:-1160,end:980,width:88,gate:-190,incident:-110,lanes:[-31,30],reactionTime:1.5};
+const originsRoute={start:-1160,end:980,width:88,gate:-295,incident:-215,lanes:[-31,30],reactionTime:1.5};
 function configureRallyVariant(map){
   const origins=map===5;
   Object.assign(rallyRoute,origins?originsRoute:originsDefaults.route);
@@ -9827,7 +9832,9 @@ function originsDroneCameraAt(frame){
   const d=frame.rallyDrone||rallyDrone;
   // Gimbal below the existing drone; never replace its recorded flight path.
   const position={x:d.x+Math.cos(d.angle)*5,y:d.y+Math.sin(d.angle)*5,z:d.z-1.5};
-  return {position,target:{x:originsRoute.incident+100,y:originsRoadY(originsRoute.incident+100),z:12}};
+  // Look ahead along the road instead of converging on a fixed point below the drone.
+  const ahead=d.x+420,y=originsRoadY(ahead);
+  return {position,target:{x:ahead,y,z:originsHeight(ahead,y)+16}};
 }
 function drawOriginsLamp(s){
   const g=s.ground;
@@ -9865,6 +9872,18 @@ function drawOriginsDistantTree(s){
     poly([[s.x+radius,s.y-radius*.35,z],[s.x,s.y+radius,z],[s.x,s.y,tip]],shade(s.forestTone,.78));
   }
 }
+
+// Fit from the original bounds each time, then add exactly five percent.
+const beforeOriginsCloserFit=fitRallyCamera;
+fitRallyCamera=function(){
+  beforeOriginsCloserFit();if(activeMap!==5)return;
+  rallyLiveCamera.focal*=1.05;scale*=1.05;
+  ox=W*.5+(ox-W*.5)*1.05;oy=H*.5+(oy-H*.5)*1.05;
+};
+// The moving camera cannot reuse a screen-space background from another pose.
+// Draw directly instead of allocating a full-size canvas on every frame.
+const beforeOriginsDirectReplayGround=drawReplayGround;
+drawReplayGround=function(){if(activeMap===5&&replayView)drawGround();else beforeOriginsDirectReplayGround()};
 
 
 /* ==================== INTEGRAÇÃO DAS FASES COM O MOTOR COMPARTILHADO ==================== */
@@ -10135,6 +10154,7 @@ drawRallyFan=function(p){if(p.originsSeated)drawOriginsSeatedFan(p);else beforeO
 const beforeOriginsDroneReplay=renderSecurityReplay;
 renderSecurityReplay=function(){
   const frame=replayFrames[replayIndex];if(activeMap!==5||!frame)return beforeOriginsDroneReplay();
+  if(replayLastRender===replayIndex||replayLastRender!==-1&&performance.now()-replayLastPaintAt<1000/24)return;
   const saved=[{...SECURITY_POLE},{...cameraForward},{...cameraRight},{...cameraUp}],pose=originsDroneCameraAt(frame);
   setReplayCamera(pose.position,pose.target);
   try{return beforeOriginsDroneReplay()}finally{for(const [i,p]of [SECURITY_POLE,cameraForward,cameraRight,cameraUp].entries())Object.assign(p,saved[i])}
@@ -10222,19 +10242,19 @@ function monzaCenter(x){return 65-.00028*x*x}
 function monzaSlope(x){return -.00056*x}
 function monzaHeight(x,y=monzaCenter(x)){
   const off=y-monzaCenter(x),u=clamp(off+125,0,260);
-  if(off>151||off>127&&monzaRimBrokenAt(x))return 8;
+  if(off>(activeMap===7?151:135)||activeMap===7&&off>127&&monzaRimBrokenAt(x))return 8;
   return 8+.8*u*u/520;
 }
 function monzaVehicleGround(c,x=c.x,y=c.y){return c.monzaExitedBank?8:monzaHeight(x,y)}
 function monzaGradient(x,y){
-  const off=y-monzaCenter(x);if(off< -125||off>135||off>127&&monzaRimBrokenAt(x))return{x:0,y:0};
+  const off=y-monzaCenter(x);if(off< -125||off>135||activeMap===7&&off>127&&monzaRimBrokenAt(x))return{x:0,y:0};
   const cross=.8*(off+125)/260;return{x:-cross*monzaSlope(x),y:cross};
 }
 function monzaRimBrokenAt(x){return monzaDamagedRails.some(s=>s.destroyed&&x>=s.a[0]-.5&&x<=s.b[0]+.5)}
 function monzaPoint(x,off,lift=0){const y=monzaCenter(x)+off;return[x,y,monzaHeight(x,y)+lift]}
 function monzaPerimeter(){return[[-900,-520,8],[900,-520,8],[900,600,8],[-900,600,8]]}
 function monzaRibbon(from,to,lo,hi,color,lift=0){
-  for(let x=from;x<to;x+=28){const b=Math.min(to,x+28),upper=monzaRimBrokenAt((x+b)/2)?Math.min(hi,125):hi;if(lo>=upper)continue;poly([monzaPoint(x,lo,lift),monzaPoint(b,lo,lift),monzaPoint(b,upper,lift),monzaPoint(x,upper,lift)],color)}
+  for(let x=from;x<to;x+=28){const b=Math.min(to,x+28),upper=activeMap===7&&monzaRimBrokenAt((x+b)/2)?Math.min(hi,125):hi;if(lo>=upper)continue;poly([monzaPoint(x,lo,lift),monzaPoint(b,lo,lift),monzaPoint(b,upper,lift),monzaPoint(x,upper,lift)],color)}
 }
 function drawMonzaTerrain(){
   box(-900,-520,1800,1120,24,'#67745a','#35443b','#4e5d4c',-16);
@@ -10346,7 +10366,7 @@ function updateMonzaSuspension(c,dt){
     if(!c.classicFormula){
       const lateral=-Math.sin(c.angle)*c.vx+Math.cos(c.angle)*c.vy,sign=lateral>=0?-1:1;
       c.monzaFallRoll=true;c.monzaFallRollStart=(c.roll||0)+(c.monzaBank||0);c.monzaBank=0;c.monzaPitch=0;
-      const base=Math.round(c.monzaFallRollStart/TAU)*TAU;c.monzaFallRollTarget=base+sign*Math.PI*3;
+      const base=Math.round(c.monzaFallRollStart/TAU)*TAU;c.monzaFallRollTarget=base+sign*TAU;
       c.monzaFallDuration=(c.vz+Math.sqrt(c.vz*c.vz+480*c.monzaAir))/240;c.monzaFallClock=0;
       c.rollover=true;c.rollBaseW??=c.w;c.rollLanded=true;c.rollLift=0;
     }
@@ -10606,7 +10626,7 @@ function breakMonzaRail(s,c,closing,nx,ny){
     for(const h of [8,18])stockParts.push({x:rail.cx,y:rail.cy,z:rail.ground+h,l:rail.l,w:3.6,h:3.2,color:'#647368',
       angle:rail.angle,yaw:closing*.006,tilt:0,tumble:closing*.014,vx:c.vx*.5+nx*27,vy:c.vy*.5+ny*38,vz:30+h,
       born:worldTime,source:c.stockNumber,monzaRailPiece:true});
-    for(let i=0;i<2;i++)stockParts.push({x:rail.cx+(i?8:-8),y:rail.cy-4,z:rail.ground-2,l:11,w:8,h:5,color:'#979e90',hood:true,
+    if(activeMap===7)for(let i=0;i<2;i++)stockParts.push({x:rail.cx+(i?8:-8),y:rail.cy-4,z:rail.ground-2,l:11,w:8,h:5,color:'#979e90',hood:true,
       angle:rail.angle,tilt:0,yaw:i?2:-3,tumble:5,vx:c.vx*.22+nx*36,vy:c.vy*.24+ny*47,vz:34+i*9,born:worldTime});
   }
   navRevision++;monzaGroundKey='';cctvGroundImage=null;
@@ -10643,6 +10663,16 @@ mapVehicleVisible=function(c){
 
 const beforeMonzaTreePointShadows=pointLightSceneryCasters;
 pointLightSceneryCasters=function(s){return (activeMap===6||activeMap===7)&&s.monzaBackdrop?[]:beforeMonzaTreePointShadows(s)};
+// Braking checks use height above the bank, rather than height above world zero.
+const beforeMonzaBrakeMarks=updateBrakeMarks;
+updateBrakeMarks=function(c,dt){
+  if(!c.monzaVehicle)return beforeMonzaBrakeMarks(c,dt);
+  if(c.monzaFalling||c.monzaExitedBank){
+    c.skidAnchorX=c.x;c.skidAnchorY=c.y;c.skidPreviousSpeed=Math.hypot(c.vx,c.vy);return;
+  }
+  const z=c.z;c.z-=monzaVehicleGround(c);
+  try{beforeMonzaBrakeMarks(c,dt)}finally{c.z=z}
+};
 
 // Monza 1960s uses its own open-wheel cars and drivers; other stages keep their models.
 const classicPaints=[['#344a3b','#d7c77e'],['#89443d','#e1dac2'],['#8c9ca4','#b83231'],['#4d6276','#dedcc4'],['#bfbda8','#4e6755'],['#343b3d','#dbce96']];
@@ -10680,7 +10710,7 @@ function classicMesh(paint){
     for(let i=0;i<14;i++){const j=(i+1)%14,p=[inside[i],inside[j],outside[j],outside[i]];add(side>0?p.reverse():p,i%2?'#202826':'#2b3430',{wheel:id})}
     add(side>0?[...outside].reverse():outside,'#252e2a',{wheel:id});add(side<0?[...inside].reverse():inside,'#252e2a',{wheel:id});
     for(const [rad,color]of [[r*.62,'#a7ada4'],[r*.46,'#35433a'],[r*.21,'#d1d4c5']]){const p=circle(y+side*3.12,rad);add(side>0?[...p].reverse():p,color,{wheel:id})}
-    cuboid(axle-1,side<0?-21:8,2,13,8,1.4,'#8a938b');
+    cuboid(axle-1.3,side<0?-22:8,2.6,14,8,2,'#101312');
   }
   for(const f of faces){
     const [a,b,c]=f.points,u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);f.normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
