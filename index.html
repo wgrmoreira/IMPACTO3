@@ -12461,6 +12461,40 @@ drawSpaFloodlightPools=function(){
   }ctx.restore();
 };
 
+// Gameplay-only impact framing. Project the forward road segment so its focus
+// follows traffic direction even in the reversed Monza and head-on Rally views.
+let gameplayImpactFrame=null,gameplayImpactFrameKey='';
+const beforeForwardImpactZoom=applyAccidentZoom;
+function forwardImpactFrame(base){
+  const route=activeMap===3?spaRoute:[2,5].includes(activeMap)?rallyRoute:stockTrack;
+  const key=[citySerial,activeMap,W,H,DPR,scale,ox,oy,base.a,base.d,base.e,base.f,route.gate,route.end].join('|');
+  if(key===gameplayImpactFrameKey)return gameplayImpactFrame;
+  const from=Math.min(route.end-100,route.gate+40),to=route.end-12,half=route.half??route.width??route.edge,side=half+55,points=[];
+  for(let i=0;i<=32;i++){
+    const x=from+(to-from)*i/32,center=circuitRoadY(x);
+    for(const offset of [-side,-half,0,half,side])for(const lift of [0,48]){
+      const y=center+offset,z=activeMap===3?spaHeight(x,y):[2,5].includes(activeMap)?rallyHeight(x,y):[6,7].includes(activeMap)?monzaHeight(x,y):0,p=project(x,y,z+lift);
+      if(Number.isFinite(p.x+p.y))points.push({x:(base.a*p.x+base.c*p.y+base.e)/DPR,y:(base.b*p.x+base.d*p.y+base.f)/DPR});
+    }
+  }
+  if(!points.length)return null;
+  const left=Math.min(...points.map(p=>p.x)),right=Math.max(...points.map(p=>p.x)),top=Math.min(...points.map(p=>p.y)),bottom=Math.max(...points.map(p=>p.y));
+  const previousZoom=[2,5].includes(activeMap)?rallyImpactZoom:[1,6,7].includes(activeMap)?1.30*1.15:1.30*1.20;
+  const fit=Math.min(W*.90/Math.max(1,right-left),H*.80/Math.max(1,bottom-top));
+  gameplayImpactFrame={from,to,left,right,top,bottom,x:(left+right)/2,y:(top+bottom)/2,fit:Math.min(previousZoom,fit),previousZoom};
+  gameplayImpactFrameKey=key;return gameplayImpactFrame;
+}
+applyAccidentZoom=function(){
+  if(replayView||replayActive||newsReplayRendering||![1,2,3,5,6,7].includes(activeMap)||cameraZoom<=1)return beforeForwardImpactZoom();
+  // Keep the exact pre-impact framing, then animate only its canvas transform.
+  const zoom=cameraZoom;cameraZoom=1;
+  try{beforeForwardImpactZoom()}finally{cameraZoom=zoom}
+  const base=ctx.getTransform(),frame=forwardImpactFrame(base);if(!frame)return;
+  const progress=clamp((zoom-1)/(frame.previousZoom-1),0,1),factor=1+(frame.fit-1)*progress;
+  const destinationX=frame.x+(W*.50-frame.x)*progress,destinationY=frame.y+(H*.52-frame.y)*progress;
+  ctx.setTransform(base.a*factor,base.b*factor,base.c*factor,base.d*factor,base.e*factor+(destinationX-frame.x*factor)*DPR,base.f*factor+(destinationY-frame.y*factor)*DPR);
+};
+
 newMatch();
 
 installViewportGuards();
