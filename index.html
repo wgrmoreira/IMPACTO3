@@ -367,7 +367,7 @@ body.immersive #result .news-modal,#result .news-modal{border-color:#90ad77;back
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('game');
 
-let ctx=canvas.getContext('2d');
+let ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
 const TAU=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=n=>Math.round(n).toLocaleString('pt-BR'),padded=n=>fmt(n).padStart(7,'0');
 let W=1400,H=700,DPR=1,scale=1,ox=0,oy=0;
@@ -1871,7 +1871,7 @@ function continueAfterCrash(){
 }
 function renderSecurityReplay(){
   if(!replayFrames.length||replayLastRender===replayIndex)return;
-  const paintAt=performance.now();if(replayLastRender!==-1&&paintAt-replayLastPaintAt<1000/([2,5].includes(activeMap)?24:12))return;replayLastPaintAt=paintAt;
+  const paintAt=performance.now();if(replayLastRender!==-1&&paintAt-replayLastPaintAt<1000/24)return;replayLastPaintAt=paintAt;
   replayLastRender=replayIndex;const frame=replayFrames[replayIndex],oldScale=scale,oldTime=worldTime,oldBlood=bloodMarks,oldEffects=explosionEffects,liveDestroyed=scenery.map(s=>s.destroyed);
   const visibleFrame=cctvVisibleScene(frame);
   replayView=true;worldTime=frame.worldTime;bloodMarks=visibleFrame.blood;explosionEffects=visibleFrame.effects;
@@ -5358,15 +5358,15 @@ function updateNewsReplay(dt){
 }
 function renderNewsReplay(){
   const entry=newsReplayArchive[newsReplayChoice];if(state!=='result'||!entry)return;
-  const paintAt=performance.now(),surface=$('newsReplayCanvas'),box=surface.getBoundingClientRect(),width=Math.max(240,Math.round(box.width||560)),height=Math.max(120,Math.round(box.height||225)),density=Math.min(2,devicePixelRatio||1),resized=surface.width!==Math.ceil(width*density)||surface.height!==Math.ceil(height*density);
-  if(!resized&&(newsReplayLastIndex===newsReplayIndex||paintAt-newsReplayPaintAt<1000/([2,5].includes(entry.environment.activeMap)?24:12)))return;
+  const paintAt=performance.now(),surface=$('newsReplayCanvas'),box=surface.getBoundingClientRect(),width=Math.max(240,Math.round(box.width||560)),height=Math.max(120,Math.round(box.height||225)),density=Math.min(1.25,devicePixelRatio||1,Math.sqrt(1050000/(width*height))),resized=surface.width!==Math.ceil(width*density)||surface.height!==Math.ceil(height*density);
+  if(!resized&&((newsReplayLastIndex===newsReplayIndex&&newsReplayClock>=entry.frames.at(-1).time)||paintAt-newsReplayPaintAt+.001<1000/24))return;
   const environment=replayEnvironment(),saved={ctx,W,H,DPR,scale,ox,oy,replayFrames,replayIndex,replayClock,replayLastRender,replayLastPaintAt};
   try{
     useReplayEnvironment(entry.environment);
     if(resized){surface.width=Math.ceil(width*density);surface.height=Math.ceil(height*density)}
     ctx=surface.getContext('2d');W=width;H=height;DPR=density;
     replayFrames=entry.frames;replayIndex=newsReplayIndex;replayClock=newsReplayClock;replayLastRender=-1;
-    newsReplayRendering=true;renderSecurityReplay();newsReplayLastIndex=newsReplayIndex;newsReplayPaintAt=paintAt;
+    newsReplayRendering=true;renderSecurityReplay();newsReplayLastIndex=newsReplayIndex;newsReplayPaintAt=Number.isFinite(newsReplayPaintAt)?newsReplayPaintAt+Math.max(1,Math.floor((paintAt-newsReplayPaintAt)/(1000/24)))*(1000/24):paintAt;
   }finally{
     newsReplayRendering=false;
     useReplayEnvironment(environment);
@@ -6196,6 +6196,7 @@ let prev=0;
 
 function frame(t){
   const elapsedFrame=prev?(t-prev)/1000:0;prev=t;
+  if((state==="between"&&replayActive)||(state==="result"&&newsReplayChoice>=0)){update(Math.min(.25,Math.max(0,elapsedFrame)));render();requestAnimationFrame(frame);return}
   if((state==="between"&&replayActive&&activeMap===5)||(state==="result"&&newsReplayArchive[newsReplayChoice]?.environment.activeMap===5)){update(Math.min(.5,Math.max(0,elapsedFrame)));render();requestAnimationFrame(frame);return}
   if((activeMap===2||activeMap===5)||activeMap===3){
     advanceRallyFrame(elapsedFrame);
@@ -8958,6 +8959,7 @@ function drawSpaStand(s){
   for(let row=6;row>=0;row--){
     const yy=y+9+(6-row)*13,z=g+10+row*7;
     box(x+6,yy,w-12,14,7,row%2?'#7b9193':'#8a9b9a','#52676b','#687c7d',z);
+    if(replayView){drawSpaSeatedReplayRow(s,row,yy,z,crowd);continue}
     for(let col=0;col<Math.floor((w-20)/10);col++){
       if(col%12===0||stockMovingSpectator(row,col)||seeded(col+x,row+901)<.26)continue;
       const px=x+13+col*10;
@@ -10177,7 +10179,7 @@ const beforeOriginsFastScenery=drawReplayScenery;
 drawReplayScenery=function(s){
   if(![2,5].includes(activeMap)||!replayView)return beforeOriginsFastScenery(s);
   const old=originsFastTerrain;originsFastTerrain=true;
-  try{if(s.rallyTree&&Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>250)drawOriginsDistantTree(s);else s.f()}
+  try{if(s.rallyTree&&Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>250)drawClassicDistantTree(s);else s.f()}
   finally{originsFastTerrain=old}
 };
 const beforeOriginsMovingShadows=drawSunShadows;
@@ -10369,7 +10371,7 @@ function drawMonzaTerrain(){
   if(activeMap===7)drawClassicInfieldDetail();
   if(replayView){
     for(const t of scenery)if(t.monzaBackdrop){
-      if(activeMap===7){const p=projectedRenderBounds(sceneryRenderBounds(t));if(p.right<0||p.left>W||p.bottom<0||p.top>H)continue;if(securityDepth(t.x,t.y,t.ground+t.h*.5)<35)continue;if(Math.hypot(t.x-SECURITY_POLE.x,t.y-SECURITY_POLE.y)>380){drawClassicDistantTree(t);continue}}
+      if(replayView){const p=projectedRenderBounds(sceneryRenderBounds(t));if(p.right<0||p.left>W||p.bottom<0||p.top>H)continue;if(securityDepth(t.x,t.y,t.ground+t.h*.5)<35)continue;if(Math.hypot(t.x-SECURITY_POLE.x,t.y-SECURITY_POLE.y)>380){drawClassicDistantTree(t);continue}}
       drawRallyTreeOnTerrain(t);
     }
   }
@@ -11184,7 +11186,7 @@ function classicReplayCameraAt(frame){
 const beforeClassicElevatorReplay=renderSecurityReplay;
 renderSecurityReplay=function(){
   const frame=replayFrames[replayIndex];if(activeMap!==7||!frame)return beforeClassicElevatorReplay();
-  if(replayLastRender===replayIndex||replayLastRender!==-1&&performance.now()-replayLastPaintAt<1000/12)return;
+  if(replayLastRender===replayIndex||replayLastRender!==-1&&performance.now()-replayLastPaintAt<1000/24)return;
   const saved=[{...SECURITY_POLE},{...cameraForward},{...cameraRight},{...cameraUp}],pose=classicReplayCameraAt(frame);
   setReplayCamera(pose.position,pose.target);
   try{return beforeClassicElevatorReplay()}
@@ -11350,7 +11352,7 @@ function spaReplayCameraAt(frame){
 const beforeSpaLiftReplay=renderSecurityReplay;
 renderSecurityReplay=function(){
   const frame=replayFrames[replayIndex];if(activeMap!==3||!frame)return beforeSpaLiftReplay();
-  if(replayLastRender===replayIndex||replayLastRender!==-1&&performance.now()-replayLastPaintAt<1000/12)return;
+  if(replayLastRender===replayIndex||replayLastRender!==-1&&performance.now()-replayLastPaintAt<1000/24)return;
   const saved=[{...SECURITY_POLE},{...cameraForward},{...cameraRight},{...cameraUp}],pose=spaReplayCameraAt(frame);setReplayCamera(pose.position,pose.target);
   try{return beforeSpaLiftReplay()}finally{[SECURITY_POLE,cameraForward,cameraRight,cameraUp].forEach((p,i)=>Object.assign(p,saved[i]))}
 };
@@ -11794,7 +11796,7 @@ drawRallyTerrain=function(){
   spaSurfaceLightKey=[SUN.key,SUN.ambient,SUN.tint.join(',')].join('|');
   for(const f of circuitRallySurfaceMesh)drawSpaWorldFace(f);
   for(const s of scenery)if(s.rallyBackdrop){
-    if(replayView){const p=projectedRenderBounds(sceneryRenderBounds(s));if(p.right<0||p.left>W||p.bottom<0||p.top>H||securityDepth(s.x,s.y,s.ground+s.h*.5)<35)continue;if(s.rallyVariation!==0&&Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>350){drawOriginsDistantTree(s);continue}}
+    if(replayView){const p=projectedRenderBounds(sceneryRenderBounds(s));if(p.right<0||p.left>W||p.bottom<0||p.top>H||securityDepth(s.x,s.y,s.ground+s.h*.5)<35)continue;if(Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>350){drawClassicDistantTree(s);continue}}
     drawRallyTreeOnTerrain(s);
   }
 };
@@ -11814,8 +11816,8 @@ let rallySolidTerrainSerial=-1,rallySolidTerrain=[];
 function drawSolidRallyReplayTerrain(){
   if(rallySolidTerrainSerial!==citySerial){
     rallySolidTerrain=[];const width=rallyRoute.width,rows=[-640,-265,-219,-181,-145,-width-23,-width,-width+7,0,width-8,width,width+23,145,181,219,265,640];
-    for(let x=-1260;x<935;x+=12){
-      const b=Math.min(935,x+12);
+    for(let x=-1260;x<935;x+=24){
+      const b=Math.min(935,x+24);
       for(let i=1;i<rows.length;i++){
         const lo=rows[i-1],hi=rows[i],middle=Math.abs((lo+hi)/2),color=middle>width+23?'#696d50':middle>width?'#8b7d5d':middle>width-8?'#a68b68':'#b19a75';
         const at=(u,v)=>rallyGroundPoint(u,clamp(rallyRoadY(u)+v,-550,530),.25);
@@ -11831,7 +11833,7 @@ function drawSolidRallyReplayTerrain(){
   for(const side of [-1,1]){const [x,y,z]=rallyPoint(gate,side*(width+8));box(x-2.8,y-3.6,5.6,7.2,26,'#c7a168','#8f6345','#a67b54',z+.42);box(x-3,y-3.7,6,7.4,6,'#ead9b8','#b49f80','#c9b48f',z+18)}
   for(const s of scenery)if(s.rallyBackdrop){
     const p=projectedRenderBounds(sceneryRenderBounds(s));if(p.right<0||p.left>W||p.bottom<0||p.top>H||securityDepth(s.x,s.y,s.ground+s.h*.5)<35)continue;
-    withRallyHillOcclusion(s.x,()=>{if(s.rallyVariation!==0&&Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>350)drawOriginsDistantTree(s);else drawRallyTreeOnTerrain(s)});
+    withRallyHillOcclusion(s.x,()=>{if(Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>350)drawClassicDistantTree(s);else drawRallyTreeOnTerrain(s)});
   }
 }
 const beforeOpaqueRallyTerrain=drawRallyTerrain;
@@ -12165,7 +12167,7 @@ function monzaC1ReplayPose(frame){
 const beforeC1TravellingReplay=renderSecurityReplay;
 renderSecurityReplay=function(){
   const frame=replayFrames[replayIndex];if(activeMap!==6||!frame)return beforeC1TravellingReplay();
-  if(replayLastRender===replayIndex||replayLastRender!==-1&&performance.now()-replayLastPaintAt<1000/12)return;
+  if(replayLastRender===replayIndex||replayLastRender!==-1&&performance.now()-replayLastPaintAt<1000/24)return;
   const saved=[{...SECURITY_POLE},{...cameraForward},{...cameraRight},{...cameraUp}],pose=monzaC1ReplayPose(frame);
   setReplayCamera(pose.position,pose.target);
   try{return beforeC1TravellingReplay()}finally{[SECURITY_POLE,cameraForward,cameraRight,cameraUp].forEach((p,i)=>Object.assign(p,saved[i]))}
@@ -12242,7 +12244,7 @@ function warmRaceGeometry(){
   function next(deadline){
     if(generation!==raceWarmGeneration||state!=='ready')return;
     if(queue.length&&(deadline.timeRemaining()>3||deadline.didTimeout)){
-      const c=queue.shift();raceMesh(c);raceSupport(c);
+      const c=queue.shift();raceMesh(c);raceSupport(c);if(typeof replayWheelMesh==='function')replayWheelMesh(beforeReplayMesh(c));
     }
     if(queue.length)window.requestIdleCallback(next,{timeout:350});
   }
@@ -12288,6 +12290,175 @@ const beforeRallyCrestContact=drawContactOcclusion;
 drawContactOcclusion=function(scene){
   if(activeMap!==2||!replayView)return beforeRallyCrestContact(scene);
   for(const c of scene.cars)withRallyHillOcclusion(c.x,()=>beforeRallyCrestContact({...scene,cars:[c]}));
+};
+
+const REPLAY_FPS=24,REPLAY_MS=1000/REPLAY_FPS;
+// Reproject small spectators in batches; each head keeps a highlight, without
+// constructing hundreds of radial gradients in every moving-camera frame.
+function drawSpaSeatedReplayRow(s,row,yy,z,palette){
+  const groups=palette.map(()=>[]),heads=[];let width=0;
+  for(let col=0;col<Math.floor((s.w-20)/10);col++){
+    if(col%12===0||stockMovingSpectator(row,col)||seeded(col+s.x,row+901)<.26)continue;
+    const x=s.x+13+col*10,a=project(x,yy+8,z+7),b=project(x,yy+8,z+13),h=project(x,yy+8,z+16);
+    if(h.depth<35)continue;
+    const k=replayFocalLength()/h.depth;groups[(col+row)%palette.length].push([a,b]);heads.push([h.x,h.y,2.5*k]);width+=4.1*k;
+  }
+  if(!heads.length)return;
+  ctx.save();ctx.lineWidth=width/heads.length;
+  groups.forEach((lines,i)=>{ctx.beginPath();for(const [a,b]of lines){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}ctx.strokeStyle=sunlitColor(palette[i],0,0,1);ctx.stroke()});
+  ctx.beginPath();for(const [x,y,r]of heads){ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,TAU)}ctx.fillStyle=sunlitColor('#c8a58b',0,0,1);ctx.fill();
+  ctx.beginPath();for(const [x,y,r]of heads){ctx.moveTo(x,y-r*.35);ctx.arc(x-r*.2,y-r*.3,r*.35,0,TAU)}ctx.fillStyle='#e0c2a5';ctx.fill();ctx.restore();
+}
+const replayWheelLods=new WeakMap();
+function replayWheelMesh(mesh){
+  if(replayWheelLods.has(mesh))return replayWheelLods.get(mesh);
+  const result=mesh.filter(f=>!f.wheel),groups=new Map();
+  for(const f of mesh)if(f.wheel){const key=f.wheel.join('|');if(!groups.has(key))groups.set(key,{id:f.wheel,points:[]});groups.get(key).points.push(...f.points)}
+  function face(points,color,wheel){
+    const a=points[0],b=points[1],c=points[2],u=b.map((v,i)=>v-a[i]),v=c.map((n,i)=>n-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...n)||1;
+    result.push({points,color,wheel,normal:n.map(x=>-x/length),center:points.reduce((a,p)=>a.map((v,i)=>v+p[i]/points.length),[0,0,0])});
+  }
+  for(const {id,points}of groups.values()){
+    const lo=[0,1,2].map(i=>Math.min(...points.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...points.map(p=>p[i]))),x=(lo[0]+hi[0])/2,z=(lo[2]+hi[2])/2,rx=(hi[0]-lo[0])/2,rz=(hi[2]-lo[2])/2;
+    const ring=(y,ratio=1)=>Array.from({length:10},(_,i)=>{const a=i/10*TAU;return[x+Math.cos(a)*rx*ratio,y,z+Math.sin(a)*rz*ratio]});
+    const a=ring(lo[1]),b=ring(hi[1]);
+    for(let i=0;i<10;i++){const j=(i+1)%10;face([a[i],a[j],b[j],b[i]],i%2?'#283236':'#30393b',id)}
+    face([...a].reverse(),'#20282a',id);face(b,'#20282a',id);
+    face(ring(lo[1]-.02,.56).reverse(),'#a0a8a5',id);face(ring(hi[1]+.02,.56),'#a0a8a5',id);
+  }
+  replayWheelLods.set(mesh,result);return result;
+}
+const beforeReplayMesh=raceMesh;
+raceMesh=function(c){const mesh=beforeReplayMesh(c);return replayView&&!shadowPass&&securityDepth(c.x,c.y,c.z)>500?replayWheelMesh(mesh):mesh};
+// Interpolate compact recorded snapshots to 24 Hz, retaining bounded history.
+const replayLinearFields=['x','y','z','vx','vy','vz','roll','rollLift','w','h','rallyPitch','spaPitch','monzaPitch','monzaBank','monzaAir','tilt','tumble','phase','stockDoorAngle','rallyDoorNegAngle','rallyDoorPosAngle'];
+function replayBlendEntity(a,b,t){
+  if(!b)return a;const c={...a};
+  for(const k of replayLinearFields)if(Number.isFinite(a[k])&&Number.isFinite(b[k]))c[k]=a[k]+(b[k]-a[k])*t;
+  if(Number.isFinite(a.angle)&&Number.isFinite(b.angle)){const d=b.angle-a.angle;c.angle=a.angle+Math.atan2(Math.sin(d),Math.cos(d))*t}
+  return c;
+}
+function replayBlendFrame(a,b,t){
+  if(!b||t<=0)return a;
+  const f={...a,time:a.time+(b.time-a.time)*t,worldTime:a.worldTime+(b.worldTime-a.worldTime)*t};
+  const nextCars=new Map(b.cars.map((c,i)=>[(c.kind||'')+'|'+(c.stockNumber??c.spaNumber??i),c]));
+  f.cars=a.cars.map((c,i)=>replayBlendEntity(c,nextCars.get((c.kind||'')+'|'+(c.stockNumber??c.spaNumber??i)),t));
+  for(const key of ['people','riders','pipes','wheels','stockParts'])if(a[key]&&b[key])f[key]=a[key].map((p,i)=>b[key][i]&&(p.born===b[key][i].born)&&(p.sourceCar===b[key][i].sourceCar)?replayBlendEntity(p,b[key][i],t):p);
+  if(a.rallyDrone&&b.rallyDrone)f.rallyDrone=replayBlendEntity(a.rallyDrone,b.rallyDrone,t);
+  return f;
+}
+let replayFrameDeadline=-Infinity,replayFrameSource=null,replayDrawClock=-Infinity;
+let replayCostAverage=0,replayQuality=1,replayMeasuredFrames=0,replayLastBudget=null;
+const before24Replay=renderSecurityReplay;
+renderSecurityReplay=function(){
+  if(!replayFrames.length)return;
+  const now=performance.now(),forced=replayLastRender===-1,source=replayFrames;
+  if(source!==replayFrameSource){replayFrameSource=source;replayFrameDeadline=-Infinity;replayDrawClock=-Infinity;replayCostAverage=0;replayQuality=1;replayMeasuredFrames=0}
+  if(!forced&&!newsReplayRendering&&(now+1e-3<replayFrameDeadline||replayClock===replayDrawClock))return;
+  const index=replayIndex,a=source[index],b=source[index+1],blend=b?clamp((replayClock-a.time)/(b.time-a.time),0,1):0;
+  source[index]=replayBlendFrame(a,b,blend);replayLastRender=-1;
+  const outputDensity=DPR;
+  const renderDensity=Math.min(DPR,1.25,Math.sqrt(1050000/(W*H)))*(newsReplayRendering?1:replayQuality);
+  const buffered=renderDensity<DPR-.01;
+  if(buffered){
+    const surface=ctx.canvas,width=Math.ceil(W*renderDensity),height=Math.ceil(H*renderDensity);
+    if(surface.width!==width||surface.height!==height){surface.width=width;surface.height=height}
+    DPR=renderDensity;
+  }
+  const paintStarted=performance.now();
+  try{return before24Replay()}finally{
+    if(buffered)DPR=outputDensity;
+    const cost=performance.now()-paintStarted;replayLastBudget={cost,density:renderDensity,width:ctx.canvas.width,height:ctx.canvas.height,quality:replayQuality,heap:performance.memory?.usedJSHeapSize};replayCostAverage=replayCostAverage?replayCostAverage*.85+cost*.15:cost;replayMeasuredFrames++;
+    if(replayMeasuredFrames%24===0&&replayCostAverage>35&&replayQuality>.63)replayQuality=Math.max(.625,replayQuality-.125);
+
+    source[index]=a;replayDrawClock=replayClock;
+    replayFrameDeadline=Number.isFinite(replayFrameDeadline)?replayFrameDeadline+Math.max(1,Math.floor((now-replayFrameDeadline)/REPLAY_MS)+1)*REPLAY_MS:now+REPLAY_MS;
+  }
+};
+// Replay polygons keep world clipping and directional lighting, while avoiding
+// per-face material grain and repeated screen-space material construction.
+const replayFaceLightCache=new WeakMap();
+
+let replayCarPass=false;
+const beforeFastReplayPolygon=poly;
+poly=function(points,color,stroke){
+  if(!replayView||shadowPass||sceneryGeometryCapture)return beforeFastReplayPolygon(points,color,stroke);
+  if(legacyShadowColors.has(color))return;
+  const original=points,elevated=mapElevation!==0;
+  if(elevated)points=points.map(p=>[p[0],p[1],(p[2]||0)+mapElevation]);
+  const bounds=stageBounds[activeMap];
+  if(bounds&&points.some(p=>p[0]<bounds[0]||p[0]>bounds[1]||p[1]<bounds[2]||p[1]>bounds[3]))points=clipPlayfieldPolygon(points);
+  if(points.length<3)return;
+  const focal=replayFocalLength(),screen=[];let near=false;
+  for(const p of points){const dx=p[0]-SECURITY_POLE.x,dy=p[1]-SECURITY_POLE.y,dz=(p[2]||0)-SECURITY_POLE.z,d=dx*cameraForward.x+dy*cameraForward.y+dz*cameraForward.z;if(d<35){near=true;break}screen.push({x:W*.5+(dx*cameraRight.x+dy*cameraRight.y)*focal/d,y:H*.47-(dx*cameraUp.x+dy*cameraUp.y+dz*cameraUp.z)*focal/d})}
+  if(near){points=clipSecurityPolygon(points);if(points.length<3)return;screen.length=0;for(const p of points)screen.push(securityProject(...p))}
+  if(screen.every(p=>p.x<0)||screen.every(p=>p.x>W)||screen.every(p=>p.y<0)||screen.every(p=>p.y>H))return;
+  const epoch=citySerial+'|'+SUN.key;
+  let cached=!elevated&&!replayCarPass?replayFaceLightCache.get(original):null;
+  // Mesh normals on two-sided faces must continue facing the moving camera.
+  const a=points[0],b=points[1],c=points[2],ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+  const side=Math.sign((uy*vz-uz*vy)*(SECURITY_POLE.x-a[0])+(uz*vx-ux*vz)*(SECURITY_POLE.y-a[1])+(ux*vy-uy*vx)*(SECURITY_POLE.z-a[2]));
+  if(!cached||cached.epoch!==epoch||cached.color!==color||cached.side!==side){cached={epoch,color,side,lit:litPolygonColor(points,color)};if(!elevated&&!replayCarPass)replayFaceLightCache.set(original,cached)}
+  ctx.beginPath();for(let i=0;i<screen.length;i++){const p=screen[i];i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fillStyle=cached.lit;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}
+};
+
+const beforeReplayCarPass=drawRaceCar;
+drawRaceCar=function(c){const saved=replayCarPass;replayCarPass=replayView;try{return beforeReplayCarPass(c)}finally{replayCarPass=saved}};
+// The CRT overlay belongs to the viewport, not to the camera's world pose.
+// Moving cameras invalidate scenery caches without rebuilding this overlay.
+let replayOverlayKey='',replayOverlayImage=null;
+const beforeStableReplayOverlay=drawCCTVPresentation;
+drawCCTVPresentation=function(frame){
+  const key=[W,H,DPR].join('|');cctvScreenImage=key===replayOverlayKey?replayOverlayImage:null;
+  beforeStableReplayOverlay(frame);replayOverlayKey=key;replayOverlayImage=cctvScreenImage;
+};
+// Align the replay clock to the actual captured history. A short approach must
+// not leave an empty two-second gap that holds the first picture on screen.
+let replayWorldOrigin=null;
+const beforeContinuousReplayStart=startReplayRecording;
+startReplayRecording=function(){
+  replayWorldOrigin=null;beforeContinuousReplayStart();
+  if(replayFrames.length){replayWorldOrigin=replayFrames[0].worldTime;for(const f of replayFrames)f.time=Math.max(0,f.worldTime-replayWorldOrigin)}
+};
+const beforeContinuousReplayRecord=recordReplayFrame;
+recordReplayFrame=function(dt,force=false){
+  beforeContinuousReplayRecord(dt,force);
+  if(state==='running'&&replayWorldOrigin!==null&&replayFrames.length){const f=replayFrames.at(-1);f.time=Math.max(0,f.worldTime-replayWorldOrigin)}
+};
+
+// Browser compositing scales the replay surface once; no full-resolution copy
+// is performed in JavaScript for every frame. Restore the live surface on exit.
+const beforeRestoreLiveReplaySurface=render;
+render=function(){
+  if(!replayActive&&state!=='result'&&(canvas.width!==Math.ceil(W*DPR)||canvas.height!==Math.ceil(H*DPR)))resize();
+  return beforeRestoreLiveReplaySurface();
+};
+const replayGlowSprites=new Map();
+function replayGlowSprite(color,kind='lamp'){
+  const key=kind+'|'+color;if(replayGlowSprites.has(key))return replayGlowSprites.get(key);
+  const image=document.createElement('canvas');image.width=image.height=128;const c=image.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);
+  if(kind==='pool'){g.addColorStop(0,'#e6f1e54a');g.addColorStop(.5,'#d4e5df23');g.addColorStop(1,'#d4e5df00')}
+  else{g.addColorStop(0,color);g.addColorStop(.18,color+'aa');g.addColorStop(1,color+'00')}
+  c.fillStyle=g;c.fillRect(0,0,128,128);replayGlowSprites.set(key,image);return image;
+}
+const beforeReplayGlow=glowAt;
+glowAt=function(x,y,z,r,color,alpha=1){
+  if(!replayView||shadowPass)return beforeReplayGlow(x,y,z,r,color,alpha);
+  const p=project(x,y,z);if(p.depth<35)return;const radius=r*scale;if(radius<.1)return;
+  ctx.save();ctx.globalAlpha=alpha;ctx.globalCompositeOperation='screen';ctx.drawImage(replayGlowSprite(color),p.x-radius,p.y-radius,radius*2,radius*2);ctx.restore();
+};
+const beforeReplaySpaPools=drawSpaFloodlightPools;
+drawSpaFloodlightPools=function(){
+  if(!replayView)return beforeReplaySpaPools();
+  const image=replayGlowSprite('#e6f1e5','pool');ctx.save();ctx.globalCompositeOperation='screen';
+  for(const s of spaFloodlights){
+    const x=clamp(s.x+65,spaRoute.start+40,spaRoute.end-40),y=spaY(x)+s.side*22;
+    const point=(u,v)=>{const a=clamp(x+u,spaRoute.start,spaRoute.end),b=spaY(a)+s.side*22+v;return[a,b,spaHeight(a,b)+.65]};
+    const ring=clipSecurityPolygon(Array.from({length:20},(_,i)=>{const a=i*TAU/20;return point(Math.cos(a)*230,Math.sin(a)*125)}));if(ring.length<3)continue;
+    ctx.save();ctx.beginPath();ring.forEach((q,i)=>{const p=project(...q);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.closePath();ctx.clip();
+    const p=project(x,y,spaHeight(x,y)+.65),u=project(...point(230,0)),v=project(...point(0,125));ctx.transform(u.x-p.x,u.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);ctx.drawImage(image,-1,-1,2,2);ctx.restore();
+  }ctx.restore();
 };
 
 newMatch();
