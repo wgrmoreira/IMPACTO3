@@ -368,7 +368,7 @@ body.immersive #result .news-modal,#result .news-modal{border-color:#90ad77;back
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('game');
 
-let ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
+let ctx=canvas.getContext('2d',{alpha:false,desynchronized:false});
 const TAU=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=n=>Math.round(n).toLocaleString('pt-BR'),padded=n=>fmt(n).padStart(7,'0');
 let W=1400,H=700,DPR=1,scale=1,ox=0,oy=0;
@@ -2892,11 +2892,12 @@ function drawNightGroundLights(scene){
     // Local point-light shadows extend away from each lamp, not the moon.
     ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*.5,0,0,TAU);ctx.clip();ctx.fillStyle='#080e1d';ctx.globalAlpha=.18;
     const casters=[];
-    for(const c of scene.cars)casters.push(vehicleRenderBounds(c));
+    for(const c of scene.cars)if(!replayView||!c.raceClass)casters.push(vehicleRenderBounds(c));
     for(const person of [...scene.people,...scene.riders])casters.push(personRenderBounds(person));
     for(const s of scenery)if(!s.destroyed&&!s.groundOnly&&!['lamp','signal','crane','securityCamera','gate'].includes(s.category))casters.push(...pointLightSceneryCasters(s));
     for(const b of casters){
       const cx=(b.minX+b.maxX)/2,cy=(b.minY+b.maxY)/2;if(Math.hypot(cx-lx,cy-ly)>200)continue;
+      if(replayView){drawReplayLampShadow(b,lx,ly);continue}
       const h=Math.min(b.maxZ,lz*.68),k=lz/(lz-h),points=[];
       for(const [x,y]of [[b.minX,b.minY],[b.maxX,b.minY],[b.maxX,b.maxY],[b.minX,b.maxY]]){points.push([x,y,.65],[lx+(x-lx)*k,ly+(y-ly)*k,.65])}
       points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),low=[],high=[];
@@ -12512,18 +12513,37 @@ function groundedReplayShadowPoint(p){
   let lo=0,hi=Math.max(1,height+32);for(let i=0;i<9;i++){const mid=(lo+hi)*.5,x=p[0]-dx*mid,y=p[1]-dy*mid;if(height-mid>trackReceiverHeight(x,y))lo=mid;else hi=mid}
   const t=(lo+hi)*.5,x=p[0]-dx*t,y=p[1]-dy*t;return[x,y,trackReceiverHeight(x,y)+.35];
 }
-function fillGroundedShadowHull(points){
-  const q=points.map(groundedReplayShadowPoint).filter(p=>securityDepth(...p)>=35).map(p=>project(...p));if(q.length<3)return;
+function fillGroundedShadowHull(points,receiver=groundedReplayShadowPoint){
+  const q=points.map(receiver).filter(p=>securityDepth(...p)>=35).map(p=>project(...p));if(q.length<3)return;
   q.sort((a,b)=>a.x-b.x||a.y-b.y);const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x),low=[],high=[];
   for(const p of q){while(low.length>1&&cross(low.at(-2),low.at(-1),p)<=0)low.pop();low.push(p)}
   for(let i=q.length-1;i>=0;i--){const p=q[i];while(high.length>1&&cross(high.at(-2),high.at(-1),p)<=0)high.pop();high.push(p)}low.pop();high.pop();
   const hull=low.concat(high);ctx.fillStyle='#000';ctx.beginPath();hull.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();
 }
+// The old lamp pass used absolute body altitude as body height and placed its
+// shadows at z=.65. On banking this creates a second, detached shadow below the
+// road even when the contact and sunlight shadows are correctly grounded.
+function replayLampShadowPoint(p,lx,ly){
+  const floor=trackReceiverHeight(p[0],p[1]),lampZ=trackReceiverHeight(lx,ly)+122;
+  if(p[2]<=floor+.2)return[p[0],p[1],floor+.65];
+  const height=Math.min(p[2],lampZ-8),dx=(p[0]-lx)/Math.max(8,lampZ-height),dy=(p[1]-ly)/Math.max(8,lampZ-height);
+  let lo=0,hi=Math.max(1,height+32);
+  // Bound very low-angle silhouettes to the lamp's own illuminated area.
+  hi=Math.min(hi,180/Math.max(.001,Math.hypot(dx,dy)));
+  if(activeMap===1){const t=Math.min(height,hi);return[p[0]+dx*t,p[1]+dy*t,.65]}
+  for(let i=0;i<8;i++){const t=(lo+hi)*.5;if(height-t>trackReceiverHeight(p[0]+dx*t,p[1]+dy*t))lo=t;else hi=t}
+  const t=(lo+hi)*.5,x=p[0]+dx*t,y=p[1]+dy*t;return[x,y,trackReceiverHeight(x,y)+.65];
+}
+function drawReplayLampShadow(b,lx,ly){
+  const points=[];for(const z of [b.minZ,b.maxZ])for(const [x,y]of [[b.minX,b.minY],[b.maxX,b.minY],[b.maxX,b.maxY],[b.minX,b.maxY]])points.push([x,y,z]);
+  const draw=()=>fillGroundedShadowHull(points,p=>replayLampShadowPoint(p,lx,ly));
+  if(activeMap===2)withRallyHillOcclusion((b.minX+b.maxX)/2,draw);else draw();
+}
 const beforeGroundedVehicleReplayShadow=castVehicleSunShadow;
 castVehicleSunShadow=function(c){
   if(!replayView||!c.raceClass)return beforeGroundedVehicleReplayShadow(c);
-  const draw=()=>fillGroundedShadowHull(raceSupport(c).map(p=>carPoint(c,...p)));
-  if(activeMap===2)withRallyHillOcclusion(c.x,draw);else draw();
+  // Replay cars use one terrain-bound contact shadow. A second solar silhouette
+  // is especially misleading at the low replay angle and on steep banking.
 };
 const beforeGroundedPersonReplayShadow=castPersonSunShadow;
 castPersonSunShadow=function(p){
@@ -12539,11 +12559,22 @@ function contactShadowSprite(){
 }
 function replayVehicleContact(c){
   const ground=c.monzaExitedBank?8:trackReceiverHeight(c.x,c.y);if(c.sunk||c.monzaExitedBank&&trackReceiverHeight(c.x,c.y)>ground+3)return;
-  const clearance=Math.max(0,c.z-ground);if(clearance>150)return;
-  const co=Math.cos(c.angle),si=Math.sin(c.angle),length=c.l*.54,width=(c.raceWidth||c.rollBaseW||c.w)*.65;
+  // Test the rendered support vertices, including banking, pitch, rollover and
+  // rollLift. The entity's z alone does not describe its distance to the road.
+  let gap=Infinity;const support=[];
+  for(const local of raceSupport(c)){
+    const p=carPoint(c,...local),floor=c.monzaExitedBank?8:trackReceiverHeight(p[0],p[1]),distance=p[2]-floor;gap=Math.min(gap,distance);support.push({p,distance});
+  }
+  // A contact shadow only exists at contact. Previously an airborne car kept a
+  // visible blur on the road up to 150 units below it, causing the reported gap.
+  if(!Number.isFinite(gap)||gap>=2.5||gap< -6)return;
+  const co=Math.cos(c.angle),si=Math.sin(c.angle),contacts=support.filter(s=>s.distance<=gap+1.5);
+  const along=contacts.map(({p})=>(p[0]-c.x)*co+(p[1]-c.y)*si),across=contacts.map(({p})=>-(p[0]-c.x)*si+(p[1]-c.y)*co);
+  const minU=Math.min(...along),maxU=Math.max(...along),minV=Math.min(...across),maxV=Math.max(...across),u0=(minU+maxU)/2,v0=(minV+maxV)/2;
+  const x=c.x+co*u0-si*v0,y=c.y+si*u0+co*v0,length=Math.max(6,(maxU-minU)/2+5),width=Math.max(5,(maxV-minV)/2+4);
   const floor=(x,y)=>(c.monzaExitedBank?8:trackReceiverHeight(x,y))+.45;
-  const p=project(c.x,c.y,ground+.45),u=project(c.x+co*length,c.y+si*length,floor(c.x+co*length,c.y+si*length)),v=project(c.x-si*width,c.y+co*width,floor(c.x-si*width,c.y+co*width));if(p.depth<35)return;
-  ctx.save();ctx.globalAlpha=(SUN.night?.38:.42)*Math.exp(-clearance/36);ctx.transform(u.x-p.x,u.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);ctx.drawImage(contactShadowSprite(),-1,-1,2,2);ctx.restore();
+  const p=project(x,y,floor(x,y)),u=project(x+co*length,y+si*length,floor(x+co*length,y+si*length)),v=project(x-si*width,y+co*width,floor(x-si*width,y+co*width));if(p.depth<35)return;
+  ctx.save();ctx.globalAlpha=(SUN.night?.48:.52)*(1-clamp(gap/2.5,0,1));ctx.transform(u.x-p.x,u.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);ctx.drawImage(contactShadowSprite(),-1,-1,2,2);ctx.restore();
 }
 const beforeGroundedReplayContact=drawContactOcclusion;
 drawContactOcclusion=function(scene){
@@ -12551,6 +12582,30 @@ drawContactOcclusion=function(scene){
   beforeGroundedReplayContact({...scene,cars:scene.cars.filter(c=>!c.raceClass)});
   for(const c of scene.cars)if(c.raceClass){if(activeMap===2)withRallyHillOcclusion(c.x,()=>replayVehicleContact(c));else replayVehicleContact(c)}
 };
+
+// Publish complete mobile frames. Never expose a cleared or partially painted
+// drawing surface to the display compositor (including adaptive-size changes).
+let mobileFrameSurface=null,mobileFrameContext=null,mobilePresenting=false;
+function presentCompleteMobileFrame(draw){
+  if(mobilePresenting||!mobileGameplayViewport()||ctx.canvas!==canvas||newsReplayRendering)return draw();
+  if(!mobileFrameSurface){mobileFrameSurface=document.createElement('canvas');mobileFrameContext=mobileFrameSurface.getContext('2d',{alpha:false})}
+  const output=ctx;
+  if(!replayActive){setMobileGameplayDensity();if(mobileFrameSurface.width!==canvas.width||mobileFrameSurface.height!==canvas.height){mobileFrameSurface.width=canvas.width;mobileFrameSurface.height=canvas.height}}
+  else if(!mobileFrameSurface.width||mobileFrameSurface.width===300){mobileFrameSurface.width=canvas.width;mobileFrameSurface.height=canvas.height}
+  mobilePresenting=true;ctx=mobileFrameContext;
+  let complete=false;
+  try{const result=draw();complete=true;return result}finally{
+    ctx=output;mobilePresenting=false;
+    if(complete){
+      if(canvas.width!==mobileFrameSurface.width||canvas.height!==mobileFrameSurface.height){canvas.width=mobileFrameSurface.width;canvas.height=mobileFrameSurface.height}
+      output.save();output.setTransform(1,0,0,1,0,0);output.globalAlpha=1;output.globalCompositeOperation='copy';output.drawImage(mobileFrameSurface,0,0);output.restore();
+    }
+  }
+}
+const beforeCompleteMobileRender=render;
+render=function(){return presentCompleteMobileFrame(beforeCompleteMobileRender)};
+const beforeCompleteMobileReplay=renderSecurityReplay;
+renderSecurityReplay=function(){return presentCompleteMobileFrame(beforeCompleteMobileReplay)};
 // Live mobile rendering has its own 30 Hz budget. Replay scheduling stays 24 Hz.
 function mobileGameplayViewport(){return W<1000||window.matchMedia('(pointer:coarse)').matches}
 let mobileCarOrigin=null,mobileFaceLights=new Map();
