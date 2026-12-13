@@ -311,7 +311,7 @@ body.immersive #result .news-modal,#result .news-modal{border-color:#90ad77;back
 <section class="intro"><div><div class="eyebrow">03 CENÁRIOS / ORDEM ALEATÓRIA</div><h1>UM LANÇAMENTO. PURO CAOS.</h1><p>Encontre o momento certo. Faça o estrago valer a pena.</p></div><div class="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 3h10v5a5 5 0 0 1-10 0V3Zm0 2H3v3a4 4 0 0 0 5 4m9-7h4v3a4 4 0 0 1-5 4M12 13v6m-5 2h10m-8-2h6"/></svg><div><span>SEU RECORDE</span><strong id="record">000.000</strong></div></div></section>
 <section class="minimal-hud" aria-label="Placar"><div id="launchCounter"><span>LANÇAMENTOS</span><strong id="roundNumber">1 / 6</strong><div id="raceFleetCard" aria-label="Categoria da corrida"><canvas id="raceFleetPreview" width="240" height="100" aria-hidden="true"></canvas><span id="raceFleetName">STOCK CAR</span></div></div><div><span>PONTUAÇÃO</span><strong id="score">0</strong></div></section>
 <main>
-<div class="arena" id="arena"><button id="stockTrigger" type="button" hidden>Armar gatilho</button><canvas id="game" aria-label="Jogo de colisões de carros em vista isométrica. Toque na tela, use o botão Lançar carro ou a tecla espaço."></canvas><div class="map-tag"><b>AO VIVO</b> SETOR 07 <span style="color:#657c82">/</span> VISTA ISOMÉTRICA</div><div class="scene-info"><strong>AV. DO IMPACTO</strong><br>4 FAIXAS · MÃO DUPLA</div><div class="end-actions" id="endActions" hidden><button id="cameraReplay" aria-label="Assistir ao replay pela câmera de segurança"><span aria-hidden="true">📷</span> REPLAY</button><button id="continueCrash">CONTINUAR →</button></div><div class="event-points" id="eventPoints" aria-label="Pontos por ocorrência"><div><span>Batidas</span><b id="pointsCollision">0 pts</b></div><div><span>Atropelamentos</span><b id="pointsPedestrian">0 pts</b></div><div><span>Capotamentos</span><b id="pointsRollover">0 pts</b></div><div><span>Destruição de cenário</span><b id="pointsScenery">0 pts</b></div><div><span>Pilotos lançados</span><b id="pointsRider">0 pts</b></div></div><div class="float-combo" id="comboPop"><strong>REAÇÃO EM CADEIA</strong><span>O CAOS SÓ ESTÁ COMEÇANDO</span></div><div class="reticle"><span>↗</span>SEU CARRO <b style="color:#ff815d;font-weight:500">/ CORAL GT</b></div><div class="status" id="status">● TOQUE NA TELA PARA LANÇAR</div><div class="north">N<b>↑</b></div>
+<div class="arena" id="arena"><button id="stockTrigger" type="button" hidden>Armar gatilho</button><canvas id="game" aria-label="Jogo de colisões de carros em vista isométrica. Toque na tela, use o botão Lançar carro ou a tecla espaço."></canvas><div class="map-tag"><b>AO VIVO</b> SETOR 07 <span style="color:#657c82">/</span> VISTA ISOMÉTRICA</div><div class="scene-info"><strong>AV. DO IMPACTO</strong><br>4 FAIXAS · MÃO DUPLA</div><div class="end-actions" id="endActions" hidden><button id="cameraReplay" aria-label="Assistir ao replay pela câmera de segurança"><span aria-hidden="true">📷</span> REPLAY</button><button id="continueCrash">CONTINUAR →</button></div><div class="float-combo" id="comboPop"><strong>REAÇÃO EM CADEIA</strong><span>O CAOS SÓ ESTÁ COMEÇANDO</span></div><div class="reticle"><span>↗</span>SEU CARRO <b style="color:#ff815d;font-weight:500">/ CORAL GT</b></div><div class="status" id="status">● TOQUE NA TELA PARA LANÇAR</div><div class="north">N<b>↑</b></div>
 <div class="modal-backdrop" id="result" role="dialog" aria-modal="true" aria-labelledby="resultTitle"><div class="modal news-modal"><div class="news-top"><b>IMPACTO <i>NEWS</i></b><span>EDIÇÃO ESPECIAL · SIMULAÇÃO ARCADE</span></div><div class="news-studio"><div class="news-anchor"><svg viewBox="0 0 260 350" role="img" aria-label="Repórter CAP, homem branco de cabelo escuro, óculos de realidade virtual e jaqueta amarela, no estúdio" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="capStudio" x2="0" y2="1"><stop stop-color="#3c5b3c"/><stop offset="1" stop-color="#162d22"/></linearGradient>
@@ -1568,7 +1568,7 @@ let cameraZoom=1,crashFocus=null,bloodMarks=[];
 let scoreCategories={collision:0,pedestrian:0,rollover:0,scenery:0,rider:0};
 const scoreElements={collision:'pointsCollision',pedestrian:'pointsPedestrian',rollover:'pointsRollover',scenery:'pointsScenery',rider:'pointsRider'};
 function resetScoreCategories(){for(const key of Object.keys(scoreCategories))scoreCategories[key]=0;updateScorePanel()}
-function updateScorePanel(){for(const [key,id]of Object.entries(scoreElements))$(id).textContent=fmt(scoreCategories[key])+' pts'}
+function updateScorePanel(){}
 function pointLabel(x,y,points,caption,color){
   const key=caption.startsWith('PILOTO')?'rider':caption==='CAPOTAMENTO'?'rollover':caption==='ATROPELAMENTO'?'pedestrian':caption==='COLISÃO'?'collision':'scenery';
   scoreCategories[key]+=points;
@@ -12580,7 +12580,13 @@ const beforeGroundedReplayContact=drawContactOcclusion;
 drawContactOcclusion=function(scene){
   if(!replayView)return beforeGroundedReplayContact(scene);
   beforeGroundedReplayContact({...scene,cars:scene.cars.filter(c=>!c.raceClass)});
-  for(const c of scene.cars)if(c.raceClass){if(activeMap===2)withRallyHillOcclusion(c.x,()=>replayVehicleContact(c));else replayVehicleContact(c)}
+  // Race contact is painted with the vehicle itself, using the same context,
+  // camera, pose and sprite-cache origin; never in a separate ground pass.
+};
+const beforeAttachedReplayCar=drawRaceCar;
+drawRaceCar=function(c){
+  if(replayView){if(activeMap===2)withRallyHillOcclusion(c.x,()=>replayVehicleContact(c));else replayVehicleContact(c)}
+  return beforeAttachedReplayCar(c);
 };
 
 // Publish complete mobile frames. Never expose a cleared or partially painted
