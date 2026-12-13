@@ -290,6 +290,7 @@ body.immersive #result .news-modal,#result .news-modal{border-color:#90ad77;back
 
 #result .news-replay-options{grid-template-columns:repeat(5,minmax(0,1fr))}#result .news-replay-option small{top:auto;bottom:4px}#result .news-replay-map{top:6px;white-space:normal;overflow:visible;text-overflow:clip;font-size:clamp(8px,.85vw,12px);line-height:1.08;max-height:2.2em}@media(max-width:650px) and (orientation:portrait){#result .news-replay-options{grid-template-columns:repeat(2,minmax(0,1fr))}#result .news-replay-option:last-child{grid-column:1/-1}}
 #result .news-replay-options{grid-template-columns:repeat(6,minmax(0,1fr))}#result .news-replay-map{left:39px;right:3px;letter-spacing:.15px;font-size:clamp(7.5px,.7vw,10px);line-height:1.05}#result .news-replay-option small{left:44px}#result .news-replay-option strong{left:8px}@media(max-width:650px) and (orientation:portrait){#result .news-replay-options{grid-template-columns:repeat(2,minmax(0,1fr))}#result .news-replay-option:last-child{grid-column:auto}}
+@media(max-width:999px),(pointer:coarse){.minimal-hud>div,.event-points,#raceFleetCard{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#1c3037ed}.arena:after{box-shadow:none}}
 #launchCounter{position:relative}#raceFleetCard{position:absolute;left:-1px;top:calc(100% + 8px);width:calc(100% + 2px);box-sizing:border-box;padding:5px 7px 6px;border:1px solid #f0e8cb20;border-radius:8px;background:#152b30d9;display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none;overflow:hidden}#raceFleetCard[hidden],.security-replay #raceFleetCard{display:none}#raceFleetPreview{display:block;width:100%;height:auto;aspect-ratio:12/5}#raceFleetName{font:700 8px Arial,sans-serif;letter-spacing:.8px;color:#d9edbe;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}</style>
 </head>
 <body class="immersive">
@@ -12493,6 +12494,181 @@ applyAccidentZoom=function(){
   const progress=clamp((zoom-1)/(frame.previousZoom-1),0,1),factor=1+(frame.fit-1)*progress;
   const destinationX=frame.x+(W*.50-frame.x)*progress,destinationY=frame.y+(H*.52-frame.y)*progress;
   ctx.setTransform(base.a*factor,base.b*factor,base.c*factor,base.d*factor,base.e*factor+(destinationX-frame.x*factor)*DPR,base.f*factor+(destinationY-frame.y*factor)*DPR);
+};
+
+// Requested extra magnification affects live canvas transforms only.
+const beforeExtraGameplayZoom=applyAccidentZoom;
+applyAccidentZoom=function(){
+  beforeExtraGameplayZoom();if(replayView||replayActive||newsReplayRendering||![1,2,3,5,6,7].includes(activeMap))return;
+  const factor=[2,5].includes(activeMap)?1.15:1.20,m=ctx.getTransform();let x=W*.5,y=H*.52;
+  if(activeMap===2){const u=(rallyRoute.start+3*rallyRoute.end)/4,v=rallyRoadY(u),p=project(u,v,rallyHeight(u,v));x=clamp((m.a*p.x+m.c*p.y+m.e)/DPR,W*.20,W*.80);y=clamp((m.b*p.x+m.d*p.y+m.f)/DPR,H*.20,H*.84)}
+  ctx.setTransform(m.a*factor,m.b*factor,m.c*factor,m.d*factor,m.e*factor+(1-factor)*x*DPR,m.f*factor+(1-factor)*y*DPR);
+};
+function trackReceiverHeight(x,y){return activeMap===3?spaHeight(x,y):[2,5].includes(activeMap)?rallyHeight(x,y):[6,7].includes(activeMap)?monzaHeight(x,y):0}
+function groundedReplayShadowPoint(p){
+  const floor=trackReceiverHeight(p[0],p[1]),height=p[2]||0;if(height<=floor+.2)return[p[0],p[1],floor+.35];
+  const dx=SUN.direction.x/SUN.direction.z,dy=SUN.direction.y/SUN.direction.z;
+  if(activeMap===1)return[p[0]-dx*height,p[1]-dy*height,.35];
+  let lo=0,hi=Math.max(1,height+32);for(let i=0;i<9;i++){const mid=(lo+hi)*.5,x=p[0]-dx*mid,y=p[1]-dy*mid;if(height-mid>trackReceiverHeight(x,y))lo=mid;else hi=mid}
+  const t=(lo+hi)*.5,x=p[0]-dx*t,y=p[1]-dy*t;return[x,y,trackReceiverHeight(x,y)+.35];
+}
+function fillGroundedShadowHull(points){
+  const q=points.map(groundedReplayShadowPoint).filter(p=>securityDepth(...p)>=35).map(p=>project(...p));if(q.length<3)return;
+  q.sort((a,b)=>a.x-b.x||a.y-b.y);const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x),low=[],high=[];
+  for(const p of q){while(low.length>1&&cross(low.at(-2),low.at(-1),p)<=0)low.pop();low.push(p)}
+  for(let i=q.length-1;i>=0;i--){const p=q[i];while(high.length>1&&cross(high.at(-2),high.at(-1),p)<=0)high.pop();high.push(p)}low.pop();high.pop();
+  const hull=low.concat(high);ctx.fillStyle='#000';ctx.beginPath();hull.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();
+}
+const beforeGroundedVehicleReplayShadow=castVehicleSunShadow;
+castVehicleSunShadow=function(c){
+  if(!replayView||!c.raceClass)return beforeGroundedVehicleReplayShadow(c);
+  const draw=()=>fillGroundedShadowHull(raceSupport(c).map(p=>carPoint(c,...p)));
+  if(activeMap===2)withRallyHillOcclusion(c.x,draw);else draw();
+};
+const beforeGroundedPersonReplayShadow=castPersonSunShadow;
+castPersonSunShadow=function(p){
+  if(!replayView||p.dog)return beforeGroundedPersonReplayShadow(p);
+  const z=p.z||0,a=p.angle||0,points=p.fallen?[[-13,-4,3],[8,-4,3],[8,4,6],[-13,4,6]]:[[-3,-2,1],[3,2,1],[-4,-3,24],[4,-3,24],[4,3,24],[-4,3,24]];
+  const draw=()=>fillGroundedShadowHull(points.map(([u,v,h])=>[p.x+u*Math.cos(a)-v*Math.sin(a),p.y+u*Math.sin(a)+v*Math.cos(a),z+h]));
+  if(activeMap===2)withRallyHillOcclusion(p.x,draw);else draw();
+};
+let groundedContactSprite=null;
+function contactShadowSprite(){
+  if(groundedContactSprite)return groundedContactSprite;
+  const image=document.createElement('canvas');image.width=image.height=96;const c=image.getContext('2d'),g=c.createRadialGradient(48,48,3,48,48,48);g.addColorStop(0,'#101821dc');g.addColorStop(.52,'#101821a0');g.addColorStop(1,'#10182100');c.fillStyle=g;c.fillRect(0,0,96,96);groundedContactSprite=image;return image;
+}
+function replayVehicleContact(c){
+  const ground=c.monzaExitedBank?8:trackReceiverHeight(c.x,c.y);if(c.sunk||c.monzaExitedBank&&trackReceiverHeight(c.x,c.y)>ground+3)return;
+  const clearance=Math.max(0,c.z-ground);if(clearance>150)return;
+  const co=Math.cos(c.angle),si=Math.sin(c.angle),length=c.l*.54,width=(c.raceWidth||c.rollBaseW||c.w)*.65;
+  const floor=(x,y)=>(c.monzaExitedBank?8:trackReceiverHeight(x,y))+.45;
+  const p=project(c.x,c.y,ground+.45),u=project(c.x+co*length,c.y+si*length,floor(c.x+co*length,c.y+si*length)),v=project(c.x-si*width,c.y+co*width,floor(c.x-si*width,c.y+co*width));if(p.depth<35)return;
+  ctx.save();ctx.globalAlpha=(SUN.night?.38:.42)*Math.exp(-clearance/36);ctx.transform(u.x-p.x,u.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);ctx.drawImage(contactShadowSprite(),-1,-1,2,2);ctx.restore();
+}
+const beforeGroundedReplayContact=drawContactOcclusion;
+drawContactOcclusion=function(scene){
+  if(!replayView)return beforeGroundedReplayContact(scene);
+  beforeGroundedReplayContact({...scene,cars:scene.cars.filter(c=>!c.raceClass)});
+  for(const c of scene.cars)if(c.raceClass){if(activeMap===2)withRallyHillOcclusion(c.x,()=>replayVehicleContact(c));else replayVehicleContact(c)}
+};
+// Live mobile rendering has its own 30 Hz budget. Replay scheduling stays 24 Hz.
+function mobileGameplayViewport(){return W<1000||window.matchMedia('(pointer:coarse)').matches}
+let mobileCarOrigin=null,mobileFaceLights=new Map();
+let mobileLivePass=false,mobileCarPass=false,mobileQuality=1,mobileRenderAverage=0,mobileMeasuredFrames=0;
+function setMobileGameplayDensity(){
+  if(!mobileGameplayViewport())return;
+  DPR=Math.min(devicePixelRatio||1,1.25,Math.sqrt(450000/(W*H)))*mobileQuality;
+  const width=Math.ceil(W*DPR),height=Math.ceil(H*DPR);if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+}
+const beforeMobileGameplayResize=resize;
+resize=function(){
+  const r=canvas.getBoundingClientRect(),width=Math.max(1,r.width),height=Math.max(1,r.height),mobile=width<1000||window.matchMedia('(pointer:coarse)').matches;
+  if(mobile){const density=Math.min(devicePixelRatio||1,1.25,Math.sqrt(450000/(width*height)))*mobileQuality;
+    if(sizedActiveMap===activeMap&&W===width&&H===height&&DPR===density&&(replayActive||newsReplayRendering||canvas.width===Math.ceil(width*density)&&canvas.height===Math.ceil(height*density)))return}
+  beforeMobileGameplayResize();if(!replayActive&&!newsReplayRendering)setMobileGameplayDensity();
+};
+const beforeMobileGameplayRound=initializeMapRound;
+initializeMapRound=function(){mobileQuality=1;mobileRenderAverage=0;mobileMeasuredFrames=0;beforeMobileGameplayRound()};
+const beforeMobileMaterial=materialFinish;
+materialFinish=function(points,lit,base){return mobileLivePass?lit:beforeMobileMaterial(points,lit,base)};
+const beforeMobileGrain=drawMaterialGrain;
+drawMaterialGrain=function(...args){if(!mobileLivePass)return beforeMobileGrain(...args)};
+const beforeMobileRaceMesh=raceMesh;
+raceMesh=function(c){const mesh=beforeMobileRaceMesh(c);return mobileLivePass&&!shadowPass?replayWheelMesh(mesh):mesh};
+const beforeMobileRaceCar=drawRaceCar;
+drawRaceCar=function(c){
+  if(!mobileLivePass)return beforeMobileRaceCar(c);
+  const b=projectedRenderBounds(vehicleRenderBounds(c));if(b.right<0||b.left>W||b.bottom<0||b.top>H)return;
+  const saved=mobileCarPass,origin=mobileCarOrigin,lights=mobileFaceLights;mobileCarPass=true;mobileCarOrigin=c;mobileFaceLights=new Map();try{return beforeMobileRaceCar(c)}finally{mobileCarPass=saved;mobileCarOrigin=origin;mobileFaceLights=lights}
+};
+const beforeMobileCarPolygon=poly;
+poly=function(points,color,stroke){
+  if(!mobileCarPass||shadowPass||replayView||sceneryGeometryCapture)return beforeMobileCarPolygon(points,color,stroke);
+  points=clipPlayfieldPolygon(points);if(points.length<3)return;const q=points.map(p=>project(...p));if(q.every(p=>p.x<0)||q.every(p=>p.x>W)||q.every(p=>p.y<0)||q.every(p=>p.y>H))return;
+  const left=Math.min(...q.map(p=>p.x)),right=Math.max(...q.map(p=>p.x)),top=Math.min(...q.map(p=>p.y)),bottom=Math.max(...q.map(p=>p.y));if((right-left)*(bottom-top)<.55)return;
+  ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=mobileCarLit(points,color);ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}
+};
+const beforeMobileGameplayRender=render;
+render=function(){
+  const saved=mobileLivePass;mobileLivePass=mobileGameplayViewport()&&!replayActive&&!newsReplayRendering&&state!=='result';if(mobileLivePass)setMobileGameplayDensity();const t=performance.now();
+  try{return beforeMobileGameplayRender()}finally{
+    if(mobileLivePass){const cost=performance.now()-t;mobileRenderAverage=mobileRenderAverage?mobileRenderAverage*.85+cost*.15:cost;mobileMeasuredFrames++;
+      if(mobileMeasuredFrames%30===0&&mobileRenderAverage>22&&mobileQuality>.76){mobileQuality=Math.max(.75,mobileQuality-.125)}}
+    mobileLivePass=saved;
+  }
+};
+let mobileNextPaint=-Infinity,mobileFrameEpoch='';
+const beforeMobileGameplayFrame=frame;
+frame=function(t){
+  if(!mobileGameplayViewport()||(state==='between'&&replayActive)||(state==='result'&&newsReplayChoice>=0))return beforeMobileGameplayFrame(t);
+  const elapsedFrame=prev?(t-prev)/1000:0;prev=t;
+  if([2,3,5].includes(activeMap))advanceRallyFrame(elapsedFrame);
+  else{const dt=Math.min(elapsedFrame,.04),steps=Math.max(1,Math.ceil(dt/.008));for(let i=0;i<steps;i++)update(dt/steps)}
+  const epoch=[citySerial,W,H].join('|');if(epoch!==mobileFrameEpoch){mobileFrameEpoch=epoch;mobileNextPaint=-Infinity}
+  if(!document.hidden&&t+.001>=mobileNextPaint){mobileNextPaint=Number.isFinite(mobileNextPaint)?mobileNextPaint+Math.max(1,Math.floor((t-mobileNextPaint)/(1000/30))+1)*(1000/30):t+1000/30;render()}
+  requestAnimationFrame(frame);
+};
+
+const beforePreservedMobileReplayDensity=renderSecurityReplay;
+renderSecurityReplay=function(){
+  const saved=DPR;if(mobileGameplayViewport()&&!newsReplayRendering)DPR=Math.min(2,devicePixelRatio||1);
+  try{return beforePreservedMobileReplayDensity()}finally{DPR=saved}
+};
+
+function mobileCarLit(points,color){
+  const a=points[0],b=points[1],c=points[2],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+  let nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0],length=Math.hypot(nx,ny,nz);if(length<.0001)return color;
+  nx/=length;ny/=length;nz/=length;if(nx+ny+nz*1.7<0){nx=-nx;ny=-ny;nz=-nz}
+  const key=color+'|'+Math.round(nx*12)+'|'+Math.round(ny*12)+'|'+Math.round(nz*12);if(mobileFaceLights.has(key))return mobileFaceLights.get(key);
+  const o=mobileCarOrigin,lit=sunlitColor(color,nx,ny,nz,o.x,o.y,o.z+o.h*.5);mobileFaceLights.set(key,lit);return lit;
+}
+// At phone scale the roof footprint is sufficient for the moving directional
+// shadow; the detailed, terrain-correct replay shadow is kept unchanged.
+const beforeMobileVehicleShadow=castVehicleSunShadow;
+castVehicleSunShadow=function(c){
+  if(!mobileLivePass||replayView||!c.raceClass)return beforeMobileVehicleShadow(c);
+  const l=c.l*.48,w=(c.raceWidth||c.rollBaseW||c.w)*.48,z=Math.max(9,c.h*.67);
+  fillSunShadowPolygon([[-l,-w,z],[l,-w,z],[l,w,z],[-l,w,z]].map(p=>carPoint(c,...p)));
+};
+const beforeMobileGlow=glowAt;
+glowAt=function(x,y,z,r,color,alpha=1){
+  if(!mobileLivePass||replayView||shadowPass)return beforeMobileGlow(x,y,z,r,color,alpha);
+  const p=project(x,y,z),radius=r*scale;if(radius<.1)return;ctx.save();ctx.globalAlpha=alpha;ctx.globalCompositeOperation='screen';ctx.drawImage(replayGlowSprite(color),p.x-radius,p.y-radius,radius*2,radius*2);ctx.restore();
+};
+let mobileBeamBlockers=[],mobileBeamBlockerKey='';
+const beforeMobileBeamDistance=lowBeamClearDistance;
+lowBeamClearDistance=function(origin,dx,dy,maxDistance,owner,vehicles){
+  if(!mobileLivePass||replayView)return beforeMobileBeamDistance(origin,dx,dy,maxDistance,owner,vehicles);
+  const key=citySerial+'|'+navRevision;if(key!==mobileBeamBlockerKey){
+    mobileBeamBlockers=[];for(const s of scenery){if(s.destroyed||s.groundOnly)continue;for(const b of s.colliders||[sceneBounds.get(s)]){if(!b||(b.zMin||0)>12||(b.zMax??s.h??80)<1)continue;mobileBeamBlockers.push({x:b.x+b.w/2,y:b.y+b.d/2,l:b.w,w:b.d,angle:0})}}mobileBeamBlockerKey=key;
+  }
+  let distance=maxDistance;
+  function test(body){
+    const radius=Math.hypot(body.l,body.w)*.5;if(Math.abs(body.x-origin[0])>radius+maxDistance*Math.abs(dx)||Math.abs(body.y-origin[1])>radius+maxDistance*Math.abs(dy))return;
+    const co=Math.cos(body.angle||0),si=Math.sin(body.angle||0),x=(origin[0]-body.x)*co+(origin[1]-body.y)*si,y=-(origin[0]-body.x)*si+(origin[1]-body.y)*co,ux=dx*co+dy*si,uy=-dx*si+dy*co;
+    let lo=0,hi=distance;
+    for(let axis=0;axis<2;axis++){const p=axis?y:x,v=axis?uy:ux,half=(axis?body.w:body.l)*.5+1;if(Math.abs(v)<.00001){if(p< -half||p>half)return}else{let a=(-half-p)/v,b=(half-p)/v;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return}}
+    if(hi>=0&&lo<distance)distance=Math.max(0,lo-1);
+  }
+  for(const c of vehicles)if(c!==owner&&(c.z??0)<=12&&(c.z+c.h)>=1)test(c);
+  for(const b of mobileBeamBlockers)test(b);return distance;
+};
+let mobileHeadlightSprite=null;
+function mobileHeadlightTexture(){
+  if(mobileHeadlightSprite)return mobileHeadlightSprite;const image=document.createElement('canvas');image.width=image.height=128;const c=image.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#f5fbf078');g.addColorStop(.42,'#edf5f044');g.addColorStop(1,'#d7edf800');c.fillStyle=g;c.fillRect(0,0,128,128);mobileHeadlightSprite=image;return image;
+}
+const beforeMobileHeadlightBeams=drawStockHeadlightBeams;
+drawStockHeadlightBeams=function(scene){
+  if(!mobileLivePass||replayView||![1,2,5].includes(activeMap))return beforeMobileHeadlightBeams(scene);if(!SUN.night)return;
+  const rally=[2,5].includes(activeMap),[a,b,c,d]=stageBounds[activeMap];ctx.save();if(rally)ctx.globalAlpha*=.6;
+  ctx.beginPath();[[a,c,.76],[b,c,.76],[b,d,.76],[a,d,.76]].forEach((p,i)=>{const q=project(...p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();ctx.clip();ctx.globalCompositeOperation='screen';
+  for(const car of scene.cars){
+    if(car.raceClass==='formula'||car.raceClass==='classic'||car.exploded||car.rollover||car.z-(rally?rallyHeight(car.x,car.y):0)>9||car.x<a||car.x>b)continue;
+    const co=Math.cos(car.angle),si=Math.sin(car.angle),origin=carPoint(car,rally?33:38,0,0),length=lowBeamClearDistance(origin,co,si,146,car,scene.cars);if(length<6)continue;
+    const point=(u,v)=>{const x=origin[0]+co*u-si*v,y=origin[1]+si*u+co*v;return[x,y,(rally?rallyHeight(x,y):0)+.8]},width=13+length*.19;
+    ctx.save();ctx.beginPath();[point(0,-11),point(length,-width),point(length,width),point(0,11)].forEach((p,i)=>{const q=project(...p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();ctx.clip();
+    const mid=project(...point(length*.3,0)),end=project(...point(length,0)),side=project(...point(length*.3,width*.7));ctx.transform(end.x-mid.x,end.y-mid.y,side.x-mid.x,side.y-mid.y,mid.x,mid.y);ctx.drawImage(mobileHeadlightTexture(),-1,-1,2,2);ctx.restore();
+  }ctx.restore();
 };
 
 newMatch();
