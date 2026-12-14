@@ -12891,6 +12891,79 @@ initializeMapRound=function(){
 };
 
 
+// Keep all cones in the requested off-track service/grass zones.
+const beforeGroupedConeRound=initializeMapRound;
+initializeMapRound=function(){
+  beforeGroupedConeRound();if(activeMap!==1&&activeMap!==3)return;
+  const cones=stockParts.filter(p=>p.tracksideCone);
+  cones.forEach((p,i)=>{
+    // Stock: strip in front of the grandstands, behind the service lane.
+    // Spa: grass beside the near end, beyond the painted runoff.
+    const x=activeMap===1?-360+i*24:800+i*18;
+    const y=activeMap===1?stockCenter(x)-205:spaY(x)-204;
+    Object.assign(p,{x,y,z:trackReceiverHeight(x,y)+1,vx:0,vy:0,vz:0,angle:0,yaw:0,tilt:0,tumble:0,settled:true});
+  });
+};
+// Both sides of each thin glass pane must render from low banked-track cameras.
+// The panes remain attached to their doors and use the car's existing transform.
+const monzaSideGlassMeshes=new WeakMap(),beforeMonzaSideGlassMesh=raceMesh;
+raceMesh=function(c){
+  const mesh=beforeMonzaSideGlassMesh(c);if(!replayView||![6,7].includes(activeMap)||c.raceClass!=='stock')return mesh;
+  if(monzaSideGlassMeshes.has(mesh))return monzaSideGlassMeshes.get(mesh);
+  const result=[];
+  for(const face of mesh){
+    if(face.color!=='#405b68'||face.points.length!==4||!face.points.some(p=>p[2]>22)||!face.points.some(p=>p[2]<16)){result.push(face);continue}
+    const side=Math.sign(face.center[1]),centre=face.center;
+    const points=face.points.map(p=>[centre[0]+(p[0]-centre[0])*.91,centre[1]+(p[1]-centre[1])*.93+side*.12,centre[2]+(p[2]-centre[2])*.87]);
+    // Original glass also forms a dark frame, slightly behind the inset pane.
+    result.push({...face,color:'#263d47',panel:side<0?'doorNeg':'doorPos'});
+    const glass={...face,points,color:'#658b9b',panel:side<0?'doorNeg':'doorPos',monzaSideGlass:true};
+    result.push(glass,{...glass,points:[...points].reverse(),normal:face.normal.map(n=>-n)});
+  }
+  monzaSideGlassMeshes.set(mesh,result);return result;
+};
+
+
+
+// Two presentation-only depth bands on the entry side of the trigger.
+let entryDofBands=null,entryDofSource=null,entryDofSoft=null,entryDofStrong=null;
+function entryDofHalfPlane(a,b,reference){
+  const cross=p=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x),sign=Math.sign(cross(reference))||1;
+  const input=[{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}],out=[];
+  for(let i=0;i<input.length;i++){
+    const p=input[(i+input.length-1)%input.length],q=input[i],dp=cross(p)*sign,dq=cross(q)*sign;
+    if((dp>=0)!==(dq>=0)){const t=dp/(dp-dq);out.push({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t})}if(dq>=0)out.push(q);
+  }return out;
+}
+const beforeEntryDofGround=drawGround;
+drawGround=function(){
+  if(!replayView&&!replayActive&&!newsReplayRendering&&[1,2,3,5,6,7].includes(activeMap)){
+    const route=activeMap===3?spaRoute:[2,5].includes(activeMap)?rallyRoute:stockTrack,m=ctx.getTransform(),half=route.half??route.width??route.edge;
+    const at=(x,off=0)=>{const y=circuitRoadY(x)+off,p=project(x,y,trackReceiverHeight(x,y));return{x:(m.a*p.x+m.c*p.y+m.e)/DPR,y:(m.b*p.x+m.d*p.y+m.f)/DPR}};
+    const reference=at(route.start),middle=(route.start+route.gate)/2;
+    entryDofBands={soft:entryDofHalfPlane(at(route.gate,-half),at(route.gate,half),reference),strong:entryDofHalfPlane(at(middle,-half),at(middle,half),reference),gate:route.gate,middle,start:route.start};
+  }
+  return beforeEntryDofGround();
+};
+function drawEntryDepthOfField(){
+  if(replayView||replayActive||newsReplayRendering||!entryDofBands||!['ready','running','between'].includes(state))return;
+  const region=entryDofBands.soft;if(region.length<3)return;
+  const left=Math.max(0,Math.floor(Math.min(...region.map(p=>p.x)))-12),top=Math.max(0,Math.floor(Math.min(...region.map(p=>p.y)))-12),right=Math.min(W,Math.ceil(Math.max(...region.map(p=>p.x)))+12),bottom=Math.min(H,Math.ceil(Math.max(...region.map(p=>p.y)))+12),cw=right-left,ch=bottom-top;if(cw<1||ch<1)return;
+  const surface=ctx.canvas,density=surface.width/W,ratio=Math.min(.5,Math.sqrt((mobileGameplayViewport()?50000:120000)/(cw*ch*density*density))),w=Math.max(1,Math.ceil(cw*density*ratio)),h=Math.max(1,Math.ceil(ch*density*ratio));
+  if(!entryDofSource){entryDofSource=document.createElement('canvas');entryDofSoft=document.createElement('canvas');entryDofStrong=document.createElement('canvas')}
+  for(const image of [entryDofSource,entryDofSoft,entryDofStrong])if(image.width!==w||image.height!==h){image.width=w;image.height=h}
+  const source=entryDofSource.getContext('2d');source.setTransform(1,0,0,1,0,0);source.globalCompositeOperation='copy';source.drawImage(surface,left*density,top*density,cw*density,ch*density,0,0,w,h);
+  for(const [image,radius]of [[entryDofSoft,2.3],[entryDofStrong,6]]){
+    const c=image.getContext('2d');c.clearRect(0,0,w,h);c.filter='blur('+(radius*density*ratio)+'px)';c.drawImage(entryDofSource,0,0);c.filter='none';
+  }
+  ctx.save();ctx.setTransform(density,0,0,density,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  for(const [polygon,image]of [[entryDofBands.soft,entryDofSoft],[entryDofBands.strong,entryDofStrong]]){
+    if(polygon.length<3)continue;ctx.save();ctx.beginPath();polygon.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.clip();ctx.drawImage(image,left,top,cw,ch);ctx.restore();
+  }ctx.restore();
+}
+const beforeEntryDofAtmosphere=drawCinematicAtmosphere;
+drawCinematicAtmosphere=function(){drawEntryDepthOfField();return beforeEntryDofAtmosphere()};
+
 newMatch();
 
 installViewportGuards();
