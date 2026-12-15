@@ -13453,6 +13453,77 @@ updateMapBeforeMotion=function(dt){
  if(activeMap===8){guideBahrainSpin(player,dt);for(const c of cars)guideBahrainAvoidance(c,dt)}
 };
 
+// Independent traffic arrivals: no periodic wave or fixed sequence of groups.
+let variedTrafficState=1,variedTrafficRound=-1,variedTrafficPace=1,variedTrafficLaneWeights=[];
+function trafficRandom(){
+ if(variedTrafficRound!==citySerial)resetVariedTraffic();
+ variedTrafficState^=variedTrafficState<<13;variedTrafficState^=variedTrafficState>>>17;variedTrafficState^=variedTrafficState<<5;return (variedTrafficState>>>0)/4294967296;
+}
+function resetVariedTraffic(){
+ variedTrafficRound=citySerial;variedTrafficState=((Math.random()*4294967296)>>>0)^citySeed^raceLayoutSeed^Math.imul(raceLayoutSerial+1,1597334677);if(!variedTrafficState)variedTrafficState=0x7f4a7c15;
+ variedTrafficPace=.6+trafficRandom()*1.25;variedTrafficLaneWeights=[];
+}
+function trafficNormal(){return Math.sqrt(-2*Math.log(Math.max(1e-9,trafficRandom())))*Math.cos(TAU*trafficRandom())}
+function variedTrafficRoute(){return [3,8].includes(activeMap)?spaRoute:[2,5].includes(activeMap)?rallyRoute:stockTrack}
+function trafficLaneOrder(count){
+ if(variedTrafficLaneWeights.length!==count)variedTrafficLaneWeights=Array.from({length:count},()=>.25+trafficRandom()**1.4*2);
+ return Array.from({length:count},(_,lane)=>({lane,key:-Math.log(Math.max(1e-9,trafficRandom()))/variedTrafficLaneWeights[lane]})).sort((a,b)=>a.key-b.key).map(p=>p.lane);
+}
+trafficInterval=function(){
+ // A regime can repeat or change at any arrival; transitions have no set order.
+ if(trafficRandom()<.38)variedTrafficPace=Math.exp(trafficNormal()*.65);
+ let interval=.48*clamp(variedTrafficPace,.35,2.3)*Math.exp(trafficNormal()*.72);
+ if(trafficRandom()<.13)interval+=.65+trafficRandom()*1.35;
+ if(trafficRandom()<.18)interval*=.35+trafficRandom()*.3;
+ const density=activeMap===5?1.65:activeMap===7?.88:1;
+ interval*=density;const ceiling=firstCrashAt===null?3.1:2.4;
+ return interval<.075?.075+trafficRandom()*.07:interval>ceiling?ceiling*(.72+trafficRandom()*.28):interval;
+};
+const beforeVariedLateArrival=spawnPostCrashArrival;
+spawnPostCrashArrival=function(){
+ const before=postCrashArrivals,due=spawnTimer<=0&&postCrashArrivals<postCrashLimit;beforeVariedLateArrival();
+ if(postCrashArrivals>before)spawnTimer=trafficInterval();else if(due)spawnTimer=.07+trafficRandom()*.24;
+};
+// Select from every free entry lane, including Bahrain's four-lane grid.
+spawnSpaCar=function(){
+ if(firstCrashAt!==null&&postCrashArrivals>=postCrashLimit)return null;
+ let c=null;for(const lane of trafficLaneOrder(spaRoute.lanes.length)){c=addSpaCar(-1235,lane);if(c)break}if(!c)return null;
+ if(firstCrashAt!==null){c.spaWasBehindCrash=true;c.spaLateArrival=postCrashArrivals>=postCrashLimit-5;if(c.spaLateArrival)c.spaReactionDelay=.18+seeded(c.spaNumber,citySeed+319)*.10;c.spaFinalThree=postCrashArrivals>=postCrashLimit-3;c.spaEscapeAssist=c.spaFinalThree&&seeded(c.spaNumber,citySeed+742)<.82;if(c.spaEscapeAssist)c.spaEscapeMode=seeded(c.spaNumber,citySeed+743)<.50?'brake':'left';postCrashArrivals++}return c;
+};
+spawnRallyCar=function(){
+ if(firstCrashAt!==null&&postCrashArrivals>=postCrashLimit)return null;
+ let c=null;for(const lane of trafficLaneOrder(rallyRoute.lanes.length)){c=addRallyCar(-1028,lane);if(c)break}if(c&&firstCrashAt!==null)postCrashArrivals++;return c;
+};
+spawnStockCar=function(){
+ const aftermath=firstCrashAt!==null;if(aftermath&&postCrashArrivals>=postCrashLimit)return null;
+ for(const lane of trafficLaneOrder(stockTrack.lanes.length)){const c=addStockCar(-920,lane);if(!c)continue;
+  if(aftermath){c.postAccidentArrival=true;c.stockFinalTwo=postCrashArrivals>=postCrashLimit-2;c.stockBrakeAssist=c.stockFinalTwo&&seeded(c.stockNumber,citySeed+729)<.72;postCrashArrivals++}return c;
+ }return null;
+};
+function placeVariedTraffic(c,x,lane){
+ const route=variedTrafficRoute(),bias=(trafficRandom()-.5)*7;c.x=x;
+ if([3,8].includes(activeMap)){c.spaLane=lane;c.y=spaY(x)+route.lanes[lane]+bias;c.z=spaHeight(x,c.y);c.angle=Math.atan(spaSlope(x));c.vy=spaSlope(x)*c.vx;c.spaPitch=Math.atan(spaGrade(x))}
+ else if([2,5].includes(activeMap)){c.rallyLane=lane;c.rallyOffset=route.lanes[lane]+bias;c.y=rallyRoadY(x)+c.rallyOffset;c.z=rallyHeight(x,c.y);c.angle=Math.atan(rallyRoadSlope(x));c.vy=rallyRoadSlope(x)*c.vx;c.rallyPitch=Math.atan((rallyHeight(x+1,c.y)-rallyHeight(x-1,c.y))/2)}
+ else{c.stockLane=lane;c.lane=route.lanes[lane]+bias;c.y=stockCenter(x)+c.lane;c.z=c.monzaVehicle?monzaHeight(x,c.y):0;c.angle=Math.atan(stockSlope(x));c.vy=stockSlope(x)*c.vx;if(c.monzaVehicle){c.monzaFloor=c.z;c.monzaAir=0;monzaSetVehiclePose(c);monzaSupportLift(c)}}
+ c.skidAnchorX=c.x;c.skidAnchorY=c.y;
+}
+scatterInitialRaceTraffic=function(){
+ resetVariedTraffic();const racers=cars.filter(c=>c.raceClass&&!c.classicLateExtra),extras=cars.filter(c=>c.classicLateExtra);if(!racers.length)return;
+ const route=variedTrafficRoute(),start=route.start+45,end=route.end-90,span=end-start,placed=[],clusters=Array.from({length:1+Math.floor(trafficRandom()*6)},()=>({x:start+trafficRandom()*span,width:span*(.035+trafficRandom()*.24)})),uniform=.18+trafficRandom()*.55;
+ const shuffled=[...racers];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(trafficRandom()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+ const free=(c,x,lane)=>placed.every(p=>p.lane!==lane||Math.abs(p.x-x)>((p.car.l+c.l)/2+30));
+ for(let i=0;i<shuffled.length;i++){
+  const c=shuffled[i];let chosen=null;
+  for(let attempt=0;attempt<120&&!chosen;attempt++){
+   const cluster=clusters[Math.floor(trafficRandom()*clusters.length)],x=i===0?clamp(route.gate-90-trafficRandom()*150,start,end):clamp(trafficRandom()<uniform?start+trafficRandom()*span:cluster.x+trafficNormal()*cluster.width,start,end);
+   for(const lane of trafficLaneOrder(route.lanes.length))if(free(c,x,lane)){chosen={x,lane};break}
+  }
+  if(!chosen){let best=null;for(let lane=0;lane<route.lanes.length;lane++)for(let x=start;x<=end;x+=25){const clearance=Math.min(span,...placed.filter(p=>p.lane===lane).map(p=>Math.abs(p.x-x)-(p.car.l+c.l)/2));if(!best||clearance>best.clearance)best={x,lane,clearance}}chosen=best}
+  placeVariedTraffic(c,chosen.x,chosen.lane);placed.push({...chosen,car:c});
+ }
+ const tail=Math.min(...racers.map(c=>c.x));extras.forEach((c,i)=>{const lane=trafficLaneOrder(route.lanes.length)[0],x=Math.max(-1480,tail-165-i*170-trafficRandom()*65);placeVariedTraffic(c,x,lane)});
+};
+
 newMatch();
 
 installViewportGuards();
