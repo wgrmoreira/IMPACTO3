@@ -13994,13 +13994,22 @@ function fenceShadowCaster(s){return /fence|rail|barrier/i.test(s.category||'')}
 castScenerySunShadow=function(s){if(s.destroyed||!visibleInsideStage(sceneryRenderBounds(s)))return;if(!fenceShadowCaster(s))return beforeStageShadow(s);const point=sunShadowPoint,color=SUN.shadowColor;sunShadowPoint=function(p){const floor=trackReceiverHeight(p[0],p[1]);return point([p[0],p[1],floor+clamp((p[2]||0)-floor,0,5)])};SUN.shadowColor='rgba(25,42,37,.28)';try{return beforeStageShadow(s)}finally{sunShadowPoint=point;SUN.shadowColor=color}};
 const beforeFencePointCasters=pointLightSceneryCasters;
 pointLightSceneryCasters=function(s){return fenceShadowCaster(s)?[]:beforeFencePointCasters(s)};
+let vehicleFootprintSprite=null;
+function carSizeShadowSprite(){if(vehicleFootprintSprite)return vehicleFootprintSprite;const image=document.createElement('canvas');image.width=image.height=128;const c=image.getContext('2d');c.filter='blur(2px)';c.fillStyle='#172026';c.beginPath();c.roundRect(4,4,120,120,7);c.fill();vehicleFootprintSprite=image;return image}
+function vehicleShadowFootprint(c,x=c.x,y=c.y){
+ let eye=raceEye(),dx=eye.x-x,dy=eye.y-y;
+ if([10,14,15].includes(activeMap)){const p=bah2Path(c.x),camera=replayView?SECURITY_POLE:spaCamera,a=camera.x-p.x,b=camera.y-p.y;dx=a*p.tx+b*p.ty;dy=-a*p.ty+b*p.tx-c.y}
+ const n=Math.hypot(dx,dy)||1,shift=clamp(c.w*.15,3,8);return {x:x+dx/n*shift,y:y+dy/n*shift,l:c.l*.53,w:(c.rollover?Math.min(c.w,c.h):c.w)*.53,shift,dx:dx/n,dy:dy/n};
+}
 function compactVehicleContact(c){
- if(c.sunk||!visibleInsideStage(vehicleRenderBounds(c))||replayView&&[6,7].includes(activeMap))return;
+ if(replayView||replayActive||newsReplayRendering||[6,7].includes(activeMap))return;
+ if(c.sunk||c.monzaFalling||(c.monzaAir||0)>3||!visibleInsideStage(vehicleRenderBounds(c)))return;
  const floor=(x,y)=>(c.monzaExitedBank?8:trackReceiverHeight(x,y))+.4;let x=c.x,y=c.y,gap=c.z-floor(x,y)+.4;
- if(c.raceClass&&c.rollover){const support=raceSupport(c).map(p=>carPoint(c,...p)),dist=support.map(p=>p[2]-floor(p[0],p[1])+.4);gap=Math.min(...dist);const contacts=support.filter((p,i)=>dist[i]<gap+1.5);if(contacts.length){x=contacts.reduce((n,p)=>n+p[0]/contacts.length,0);y=contacts.reduce((n,p)=>n+p[1]/contacts.length,0)}}
- if(!Number.isFinite(gap)||gap>6||gap< -8)return;
- const co=Math.cos(c.angle),si=Math.sin(c.angle),l=c.l*.46,w=(c.rollover?Math.min(c.w,c.h):c.w)*.53,p=project(x,y,floor(x,y)),u=project(x+co*l,y+si*l,floor(x+co*l,y+si*l)),v=project(x-si*w,y+co*w,floor(x-si*w,y+co*w));if(replayView&&p.depth<35)return;
- ctx.save();ctx.globalAlpha=(SUN.night?.17:.21)*(1-clamp(Math.max(0,gap)/6,0,1));ctx.transform(u.x-p.x,u.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);ctx.drawImage(contactShadowSprite(),-1,-1,2,2);ctx.restore();
+ if(c.raceClass&&(c.rollover||c.monzaVehicle||Math.abs(gap)>2)){const support=raceSupport(c).map(p=>carPoint(c,...p)),dist=support.map(p=>p[2]-floor(p[0],p[1])+.4);gap=Math.min(...dist);const contacts=support.filter((p,i)=>dist[i]<gap+1.5);if(contacts.length&&c.rollover){x=contacts.reduce((n,p)=>n+p[0]/contacts.length,0);y=contacts.reduce((n,p)=>n+p[1]/contacts.length,0)}}
+ if(!Number.isFinite(gap)||gap>10||gap< -8)return;
+ const footprint=vehicleShadowFootprint(c,x,y);x=footprint.x;y=footprint.y;
+ const co=Math.cos(c.angle),si=Math.sin(c.angle),l=footprint.l,w=footprint.w,p=project(x,y,floor(x,y)),u=project(x+co*l,y+si*l,floor(x+co*l,y+si*l)),v=project(x-si*w,y+co*w,floor(x-si*w,y+co*w));if(replayView&&p.depth<35)return;
+ ctx.save();ctx.globalAlpha=(SUN.night?.34:.40)*(1-clamp(Math.max(0,gap)/10,0,1));ctx.transform(u.x-p.x,u.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);ctx.drawImage(carSizeShadowSprite(),-1,-1,2,2);ctx.restore();
 }
 replayVehicleContact=compactVehicleContact;
 const beforeCompactVehicleSun=castVehicleSunShadow;
