@@ -12942,10 +12942,10 @@ const beforeEntryDofGround=drawGround;
 drawGround=function(){
   if(!replayView&&!replayActive&&!newsReplayRendering&&[1,2,3,5,6,7,8,9,12,10,11,13,14,15].includes(activeMap)){
     const route=((activeMap===3||(activeMap===10||activeMap===14||activeMap===15))||activeMap===8)?spaRoute:[2,5,9,12,11,13].includes(activeMap)?rallyRoute:stockTrack,m=ctx.getTransform(),half=route.half??route.width??route.edge;
-    const gantry=activeMap===8?scenery.filter(s=>s.category==='bahGantry').sort((a,b)=>b.x-a.x)[0]:null,focusGate=gantry?gantry.x-80:route.gate,lift=gantry?gantry.h+10:0;
+    const focusGate=activeMap===8?spaRoute.gate+545:route.gate,lift=activeMap===8?135:0;
     const at=(x,off=0)=>{const y=circuitRoadY(x)+off,p=project(x,y,trackReceiverHeight(x,y)+lift);return{x:(m.a*p.x+m.c*p.y+m.e)/DPR,y:(m.b*p.x+m.d*p.y+m.f)/DPR}};
-    const reference=at(route.start),depthStart=route.start,middle=(depthStart+focusGate)/2,strongAt=depthStart+(focusGate-depthStart)*.25;
-    entryDofBands={soft:entryDofHalfPlane(at(focusGate,-half),at(focusGate,half),reference),medium:entryDofHalfPlane(at(middle,-half),at(middle,half),reference),strong:entryDofHalfPlane(at(strongAt,-half),at(strongAt,half),reference),gate:focusGate,trigger:route.gate,middle,strongAt,start:route.start};
+    const depthStart=route.start+(activeMap===8?80:0),reference=at(depthStart),middle=(depthStart+focusGate)/2,strongAt=depthStart+(focusGate-depthStart)*.25;
+    entryDofBands={soft:entryDofHalfPlane(at(focusGate,-half),at(focusGate,half),reference),medium:entryDofHalfPlane(at(middle,-half),at(middle,half),reference),strong:entryDofHalfPlane(at(strongAt,-half),at(strongAt,half),reference),gate:focusGate,trigger:route.gate,middle,strongAt,start:depthStart};
   }
   return beforeEntryDofGround();
 };
@@ -13257,13 +13257,13 @@ formulaImpact=function(c,force,nx,ny){if(c.raceClass==='ftruck'){stockBreakPanel
 // Bahrain front straight: front-on broadcast framing, shared race simulation.
 function chooseRaceStages(){return shuffleWith([1,2,3,5,6,7,8,9]).slice(0,6)}
 mapNames[8]='F1 BAHREIN';stageBounds[8]=[-1100,1040,-650,650];
-fTruckChoices[8]=['formula','classic','stock','ftruck'];raceSectionKmh[8]={formula:230,classic:180,stock:175,ftruck:160};
+fTruckChoices[8]=['formula','classic','stock','ftruck'];raceSectionKmh[8]={formula:230*1.20,classic:180*1.20,stock:175*1.20,ftruck:160*1.20};
 const bahSpaRoute={...spaRoute,lanes:[...spaRoute.lanes]},bahSpaCamera={...spaCamera},bahSpaTarget={...spaTarget};
 function setBahrainCamera(){
  const bah=activeMap===8;Object.assign(spaCamera,bah?{x:1430,y:12,z:210}:bahSpaCamera);Object.assign(spaTarget,bah?{x:-1050,y:0,z:0}:bahSpaTarget);
  const forward=[spaTarget.x-spaCamera.x,spaTarget.y-spaCamera.y,spaTarget.z-spaCamera.z],n=Math.hypot(...forward);spaForward.splice(0,3,...forward.map(v=>v/n));
  const [x,y]=spaForward,r=Math.hypot(x,y);spaRight.splice(0,3,y/r,-x/r,0);spaUp.splice(0,3,spaRight[1]*spaForward[2],-spaRight[0]*spaForward[2],spaRight[0]*spaForward[1]-spaRight[1]*spaForward[0]);
- Object.assign(spaRoute,bah?{start:-1100,end:1040,half:145,gate:-40,lanes:[-102,-34,34,102],reaction:.82}:bahSpaRoute);
+ Object.assign(spaRoute,bah?{start:-1100,end:1040,half:145,gate:40,lanes:[-102,-34,34,102],reaction:.82}:bahSpaRoute);
 }
 const beforeBahrainCity=generateMatchCity;
 generateMatchCity=function(){setBahrainCamera();return beforeBahrainCity()};
@@ -13354,10 +13354,12 @@ buildSpaStage=function(){
  }
  for(let x=-1010;x<600;x+=310)bahAdd({x,y:258,w:290,d:110,h:110,category:'spaStand',bahrainStand:true},drawBahStand);
  bahAdd({x:-930,y:-520,w:120,d:120,h:200,category:'bahTower'},drawBahTower);
- for(const x of [-790,585])bahAdd({x,y:-205,w:18,d:414,h:125,category:'bahGantry'},drawBahGantry);
+ for(const x of [-790])bahAdd({x,y:-205,w:18,d:414,h:125,category:'bahGantry'},drawBahGantry);
  for(let x=-950;x<940;x+=300)for(const side of [-1,1]){const y=side*222,s=bahAdd({x,y,w:40,d:35,h:180,category:'bahLamp',lightX:x,lightY:y-side*85,lightZ:170},drawBahLamp);spaFloodlights.push(s)}
  for(let x=-900;x<780;x+=220)bahAdd({x,y:183,w:67,d:7,h:22,category:'bahAdvert'},s=>{box(s.x,s.y,67,4,21,'#e3ded0','#b2b8a6','#d6d8ca');faceText('GULF AIR',s.x+33,s.y+4.1,7,7,'#34625d')});
  // Solid barriers use the existing track collision envelope; cones remain off-road.
+ const model={...makeCar(650,-235,0,'#e4e2d7','stockCar'),l:75,w:34,h:28,mass:1.55,stockPaint:4,stockNumber:0,safetyCar:true,stockService:true};
+ addMapScenery({x:610,y:-254,w:80,d:38,h:40,ground:0,model,bahrainSafetyCar:true,category:'bahSafetyCar',indestructible:true,colliders:[{x:612,y:-252,w:76,d:34,zMin:0,zMax:28}]},rect(610,-254,80,38),drawBahSafetyCar);
  const pose=bahrainReplayPose();setReplayCamera(pose.position,pose.target);bahAdd({x:pose.position.x,y:pose.position.y,w:28,d:24,h:120,category:'securityCamera'},drawBahCameraPole);
 };
 const beforeBahrainRound=initializeSpaRound;
@@ -13365,7 +13367,19 @@ initializeSpaRound=function(){beforeBahrainRound();if(activeMap!==8)return;
  $('status').textContent='● F1 BAHREIN · RETA PRINCIPAL';$('announce').textContent='F1 Bahrein. Reta principal. Acione o gatilho para iniciar a derrapagem.';canvas.setAttribute('aria-label','F1 Bahrein. Vista frontal da reta principal.');
  // Staggered, independently spaced rows; one vehicle category per race.
  for(const c of cars){c.bahrainLaneJitter=(seeded(c.spaNumber,citySeed+2401)-.5)*30;c.y+=c.bahrainLaneJitter}
+ for(let i=0;i<8;i++){const x=-620+i*165,y=230+(i%2)*12;people.push({x,y,z:0,vx:0,vy:0,vz:0,angle:0,coat:['#c67d43','#4d8197','#647d78'][i%3],skin:'#d6a98b',stockEngineer:true,bahrainTechnician:true,techHomeX:x,techHomeY:y,stockJob:i,phase:i*2,speed:0,bloodEligible:false})}
 };
+function drawBahSafetyCar(s){if(shadowPass)return;compactVehicleContact(s.model);drawStockCar(s.model);drawVehicleNightLights(s.model)}
+const beforeBahSafetyScenery=drawScenery,beforeBahSafetyReplay=drawReplayScenery;
+drawScenery=function(s){return s.bahrainSafetyCar?s.f():beforeBahSafetyScenery(s)};
+drawReplayScenery=function(s){return s.bahrainSafetyCar?s.f():beforeBahSafetyReplay(s)};
+const beforeBahSafetyShadow=castScenerySunShadow,beforeBahSafetyCasters=pointLightSceneryCasters;
+castScenerySunShadow=function(s){if(!s.bahrainSafetyCar)return beforeBahSafetyShadow(s)};
+pointLightSceneryCasters=function(s){return s.bahrainSafetyCar?[]:beforeBahSafetyCasters(s)};
+const beforeBahTechnician=moveStockEngineer;
+moveStockEngineer=function(p,dt){if(!p.bahrainTechnician)return beforeBahTechnician(p,dt);const oldX=p.x,oldY=p.y,t=worldTime*(.22+(p.stockJob%3)*.025)+p.stockJob;p.x=p.techHomeX+Math.sin(t)*45;p.y=p.techHomeY+Math.sin(t*.7)*3;p.vx=dt?(p.x-oldX)/dt:0;p.vy=dt?(p.y-oldY)/dt:0;p.phase=worldTime*4+p.stockJob*1.7;p.z=0};
+const beforeBahTechnicianDraw=drawStockEngineer;
+drawStockEngineer=function(p){if(!p.bahrainTechnician)return beforeBahTechnicianDraw(p);const {x,y}=p,stride=Math.sin(p.phase)*2.8;for(const side of [-1,1]){line([x+side*2,y,11],[x+side*2.7,y+side*stride,1],'#34434c',2.5);line([x+side*3,y,20],[x+side*4.5,y-side*stride,14],p.coat,2.4)}box(x-3,y-2,6,4,10,p.coat,shade(p.coat,.75),shade(p.coat,.88),11);sphere(x,y,25,3.2,p.skin);sphere(x,y,27,3.5,'#e6d8a2',.45);line([x-3.2,y-2.1,16],[x+3.2,y-2.1,16],'#e7ddac',1.1)};
 const beforeBahrainMakeCar=makeSpaCar;
 makeSpaCar=function(x,lane){const c=beforeBahrainMakeCar(x,lane);if(activeMap===8)c.bahrainLaneJitter=(seeded(c.spaNumber,citySeed+2401)-.5)*30;return c};
 const beforeBahrainReplay=spaReplayCameraAt;
@@ -13822,7 +13836,8 @@ const beforeRally3PhysicalClip=clipPlayfieldPolygon;
 clipPlayfieldPolygon=function(points){if(!rally3Race()||!bah2PhysicalPass)return beforeRally3PhysicalClip(points);const old=stageBounds[activeMap];stageBounds[activeMap]=[-180,1400,-930,760];try{return beforeBah2Clip(points)}finally{stageBounds[activeMap]=old}};
 const beforeRally3Winter=winterRace;
 winterRace=function(){return activeMap===15||beforeRally3Winter()};
-chooseRaceStages=function(){return shuffleWith([1,2,3,5,6,7,8,9,10,11,12,13,14,15]).slice(0,6)};
+const raceStageFamilies=[[1],[2,12],[3],[5,11],[6],[7],[8],[9,13],[10],[14,15]];
+chooseRaceStages=function(){return shuffleWith(raceStageFamilies).slice(0,6).map(versions=>versions[Math.floor(Math.random()*versions.length)])};
 const beforeRally3Camera=configureBah2Camera;
 configureBah2Camera=function(){
  beforeRally3Camera();if(!rally3Race())return;
@@ -13882,7 +13897,7 @@ buildSpaStage=function(){
 };
 const beforeRally3Round=initializeSpaRound;
 initializeSpaRound=function(){beforeRally3Round();if(!rally3Race())return;postCrashLimit=9;$('status').textContent='● '+mapNames[activeMap]+' · CURVA DA MONTANHA';$('announce').textContent=mapNames[activeMap]+'. Drift na curva da montanha. Arme o gatilho.';canvas.setAttribute('aria-label',mapNames[activeMap]+'. Curva fechada com encosta elevada, arbustos e penhasco diante das montanhas.')};
-function rally3DronePose(time){const t=clamp(time/9,0,1),rise=160*t*t*(3-2*t);return {position:{x:270,y:590,z:190+rise},target:{x:190,y:-150,z:18}}}
+function rally3DronePose(time){const t=clamp(time/8,0,1),u=t*t*(3-2*t),routeX=-1500+1150*u,p=bah2Path(routeX);return {position:{x:p.x,y:p.y,z:rally3RoadHeight(routeX)+160},target:{x:150,y:-160,z:18}}}
 const beforeRally3Drone=bah2DronePose;
 bah2DronePose=function(time){return rally3Race()?rally3DronePose(time):beforeRally3Drone(time)};
 const beforeRally3Motion=updateMapBeforeMotion;
@@ -13896,7 +13911,7 @@ drawCityBackdrop=function(){
 const beforeRally3GroundEntry=drawGround;
 drawGround=function(){beforeRally3GroundEntry();if(rally3Race()&&!replayView&&!replayActive){const band=y=>[{x:0,y:0},{x:W,y:0},{x:W,y:H*y},{x:0,y:H*y}];entryDofBands={soft:band(.23),medium:band(.16),strong:band(.09),gate:.23,middle:.16,strongAt:.09}}};
 const beforeRally3OSD=drawCCTVLargeOSD;
-drawCCTVLargeOSD=function(frame){if(!rally3Race())return beforeRally3OSD(frame);const fill=ctx.fillText;ctx.fillText=function(text,...args){if(typeof text==='string'&&text.startsWith('REPLAY ·'))text='REPLAY · DRONE ASCENDENTE';return fill.call(this,text,...args)};try{return beforeRally3OSD(frame)}finally{ctx.fillText=fill}};
+drawCCTVLargeOSD=function(frame){if(!rally3Race())return beforeRally3OSD(frame);const fill=ctx.fillText;ctx.fillText=function(text,...args){if(typeof text==='string'&&text.startsWith('REPLAY ·'))text='REPLAY · DRONE · CURVA';return fill.call(this,text,...args)};try{return beforeRally3OSD(frame)}finally{ctx.fillText=fill}};
 // The mountain blur is static artwork, baked once rather than filtered on
 // every mobile frame. The rising drone still reprojects all nearby geometry.
 const rally3MountainArt=drawCityBackdrop;let rally3SkyImage=null,rally3SkyKey='';
@@ -13920,13 +13935,14 @@ function drawRally3BankLayer(){
 }
 const beforeRally3BankObjects=collectSceneObjects;
 collectSceneObjects=function(scene){
+ if(rally3Race()&&replayView)return collectRally3DepthMaskedObjects(scene);
  const objects=beforeRally3BankObjects(scene);if(!rally3Race())return objects;const result=[];rally3BankMask();
  for(const o of objects){if(!o.bounds){result.push(o);continue}const x=(o.bounds.minX+o.bounds.maxX)/2;if(x<0){result.push(o);continue}const b=projectedRenderBounds(o.bounds),hidden=[[b.left,b.top],[b.right,b.top],[b.right,b.bottom],[b.left,b.bottom]].every(p=>rally3PointInBank(...p));if(!hidden)result.push({...o,rally3Far:true})}result.push({rally3TerrainLayer:true,depth:0,draw:drawRally3BankLayer});return result;
 };
 const beforeRally3BankSort=sortSceneObjects;
-sortSceneObjects=function(objects){if(!rally3Race()||!objects.some(o=>o.rally3TerrainLayer))return beforeRally3BankSort(objects);const bank=objects.find(o=>o.rally3TerrainLayer),list=objects.filter(o=>o!==bank),sorted=mobileGameplayViewport()||replayView?list.sort((a,b)=>replayView?b.depth-a.depth:a.depth-b.depth):beforeRally3BankSort(list);return [...sorted.filter(o=>o.rally3Far),bank,...sorted.filter(o=>!o.rally3Far)]};
+sortSceneObjects=function(objects){if(rally3Race()&&replayView&&objects.some(o=>o.rally3DepthMasked))return objects.sort((a,b)=>b.depth-a.depth);if(!rally3Race()||!objects.some(o=>o.rally3TerrainLayer))return beforeRally3BankSort(objects);const bank=objects.find(o=>o.rally3TerrainLayer),list=objects.filter(o=>o!==bank),sorted=mobileGameplayViewport()||replayView?list.sort((a,b)=>replayView?b.depth-a.depth:a.depth-b.depth):beforeRally3BankSort(list);return [...sorted.filter(o=>o.rally3Far),bank,...sorted.filter(o=>!o.rally3Far)]};
 const beforeRally3BankMarks=drawSkidMarks;
-drawSkidMarks=function(list){if(!rally3Race())return beforeRally3BankMarks(list);beforeRally3BankMarks(list.filter(p=>p.x<0));withRally3Bank(100,()=>beforeRally3BankMarks(list.filter(p=>p.x>=0)))};
+drawSkidMarks=function(list){if(!rally3Race())return beforeRally3BankMarks(list);if(replayView)return drawRally3DepthMaskedMarks(list);beforeRally3BankMarks(list.filter(p=>p.x<0));withRally3Bank(100,()=>beforeRally3BankMarks(list.filter(p=>p.x>=0)))};
 const beforeRally3DownhillMotion=updateMapBeforeMotion;
 updateMapBeforeMotion=function(dt){beforeRally3DownhillMotion(dt);if(rally3Race())for(const c of cars)if(c.rally3){c.rallyPitch=Math.atan(spaGrade(c.x));if(!c.affected&&!c.rollover){c.z=rally3RoadHeight(c.x);c.vz=0}}};
 // Compact terrain-bound canopy/rock shadows replace oversized rectangular
@@ -13956,7 +13972,8 @@ drawRally3Ground=function(){const saved=snowGroundPass;snowGroundPass=false;try{
 let rally3MeshEpoch='';const rally3StaticMeshes=new Map();
 function drawRally3StaticMesh(id,build){
  const epoch=[citySerial,activeMap,SUN.key,mobileGameplayViewport()||replayView].join('|');if(epoch!==rally3MeshEpoch){rally3MeshEpoch=epoch;rally3StaticMeshes.clear()}let faces=rally3StaticMeshes.get(id);
- if(!faces){faces=[];const old=poly;poly=function(points,color,stroke){faces.push({points:bah2PhysicalPass?points:points.map(p=>bah2Position(p[0],p[1],p[2]||0)),color,stroke})};try{build()}finally{poly=old}rally3StaticMeshes.set(id,faces)}
+ if(!faces){faces=[];const old=poly;poly=function(points,color,stroke){const world=bah2PhysicalPass?points:points.map(p=>bah2Position(p[0],p[1],p[2]||0));faces.push({points:world,color,stroke,center:world.reduce((a,p)=>a.map((n,i)=>n+(p[i]||0)/world.length),[0,0,0])})};try{build()}finally{poly=old}rally3StaticMeshes.set(id,faces)}
+ if(replayView&&id==='bank')faces=[...faces].sort((a,b)=>beforeBah2SecurityDepth(...b.center)-beforeBah2SecurityDepth(...a.center));
  const snow=snowGroundPass;snowGroundPass=false;try{physicalBah2(()=>{for(const f of faces)poly(f.points,f.color,f.stroke)})}finally{snowGroundPass=snow}
 }
 const beforeRally3GroundMesh=drawRally3Ground,beforeRally3BankMesh=drawRally3BankTerrain;
@@ -14021,6 +14038,52 @@ let compactNightCarShadow=true;
 drawNightGroundLights=function(scene){const visible=scene.cars.filter(c=>visibleInsideStage(vehicleRenderBounds(c)));beforeCompactNightGround({...scene,cars:visible});if(rally3Race()&&SUN.night){ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.5;for(const c of visible){if(c.rollover||c.z-rally3LocalHeight(c.x,c.y)>9)continue;const co=Math.cos(c.angle),si=Math.sin(c.angle),p=(u,v)=>{const x=c.x+co*u-si*v,y=c.y+si*u+co*v;return project(x,y,rally3LocalHeight(x,y)+.7)},a=p(30,0),b=p(135,0),area=[p(30,-9),p(135,-27),p(135,27),p(30,9)];if(replayView&&area.some(p=>p.depth<35))continue;const g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,'#fff1c563');g.addColorStop(1,'#e7e6ba00');ctx.fillStyle=g;ctx.beginPath();area.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}ctx.restore()}};
 const beforeStagePersonShadow=castPersonSunShadow;
 castPersonSunShadow=function(p){if(visibleInsideStage(personRenderBounds(p)))return beforeStagePersonShadow(p)};
+// A sign casts its actual board and support geometry, including rotated boards
+// and vertical banners. Its bounding box contains empty space and is not a mesh.
+function signShadowCaster(s){return /sign|banner|advert|billboard|gantry/i.test(s.category||'')||s.variant==='board'}
+const beforeExactSignSun=castScenerySunShadow;
+castScenerySunShadow=function(s){if(!signShadowCaster(s))return beforeExactSignSun(s);if(!s.destroyed&&visibleInsideStage(sceneryRenderBounds(s)))s.f()};
+const beforeExactSignPointCasters=pointLightSceneryCasters;
+pointLightSceneryCasters=function(s){return signShadowCaster(s)?[]:beforeExactSignPointCasters(s)};
+const beforeExactSignNight=drawNightGroundLights;
+drawNightGroundLights=function(scene){beforeExactSignNight(scene);if(!SUN.night)return;const lamps=activeNightLamps();if(!lamps.length)return;const oldPass=shadowPass,oldPoint=sunShadowPoint,color=SUN.shadowColor;shadowPass=true;SUN.shadowColor='rgba(10,20,25,.12)';try{for(const s of scenery){if(s.destroyed||!signShadowCaster(s)||!visibleInsideStage(sceneryRenderBounds(s)))continue;const cx=s.cx??s.x+(s.w||0)/2,cy=s.cy??s.y;let closest=null,distance=240;for(const lamp of lamps){const x=lamp.lightX??lamp.x+40,y=lamp.lightY??lamp.y,d=Math.hypot(cx-x,cy-y);if(d<distance){closest={x,y};distance=d}}if(!closest)continue;sunShadowPoint=p=>replayLampShadowPoint(p,closest.x,closest.y);s.f()}}finally{shadowPass=oldPass;sunShadowPoint=oldPoint;SUN.shadowColor=color}};
+const beforeRaisedRallyDrone=rallyDroneCameraAt,beforeRaisedOriginsDrone=originsDroneCameraAt;
+rallyDroneCameraAt=function(frame){const p=beforeRaisedRallyDrone(frame);return [2,12,9,13].includes(activeMap)?{position:{...p.position,z:p.position.z+80},target:{...p.target}}:p};
+originsDroneCameraAt=function(frame){const p=beforeRaisedOriginsDrone(frame);return [5,11].includes(activeMap)?{position:{...p.position,z:p.position.z+80},target:{...p.target}}:p};
+const beforeRally3DroneHeading=drawRallyDrone;
+drawRallyDrone=function(d){if(rally3Race()&&bah2PhysicalPass){const p=rally3DronePose(elapsed);d={...d,angle:Math.atan2(p.target.y-p.position.y,p.target.x-p.position.x)}}return beforeRally3DroneHeading(d)};
+const beforeRally3TravelCamera=spaReplayCameraAt;
+spaReplayCameraAt=function(frame){return rally3Race()?rally3DronePose(frame.time??frame.bah2Clock??0):beforeRally3TravelCamera(frame)};
+// Replay occlusion follows camera depth. A fixed longitudinal split fails as
+// the drone moves around the hairpin and the near/far sides exchange places.
+const rally3BankTopology=new WeakMap();let rally3DepthViewKey='',rally3DepthMesh=null,rally3DepthGeometry=null;
+const rally3ForegroundMasks=new Map();
+function prepareRally3BankDepth(){
+ let faces=rally3StaticMeshes.get('bank');if(!faces){const old=poly;poly=()=>{};try{drawRally3BankTerrain()}finally{poly=old}faces=rally3StaticMeshes.get('bank')}
+ const key=[W,H,SECURITY_POLE.x,SECURITY_POLE.y,SECURITY_POLE.z,cameraForward.x,cameraForward.y,cameraForward.z,replayFocalLength()].join('|');
+ if(key===rally3DepthViewKey&&faces===rally3DepthMesh)return;rally3DepthViewKey=key;rally3DepthMesh=faces;rally3ForegroundMasks.clear();
+ let topology=rally3BankTopology.get(faces);if(!topology){const vertices=[],ids=new Map(),edgeIds=new Set(),edges=[];for(const f of faces){const indices=f.points.map(p=>{const key=p.map(v=>v.toFixed(4)).join(',');if(!ids.has(key)){ids.set(key,vertices.length);vertices.push(p)}return ids.get(key)});const add=(a,b)=>{if(a===b)return;const key=Math.min(a,b)+','+Math.max(a,b);if(!edgeIds.has(key)){edgeIds.add(key);edges.push([a,b])}};for(let i=0;i<indices.length;i++)add(indices[i],indices[(i+1)%indices.length]);if(indices.length===4)add(indices[0],indices[2])}topology={vertices,edges};rally3BankTopology.set(faces,topology)}
+ const depths=topology.vertices.map(p=>beforeBah2SecurityDepth(...p));rally3DepthGeometry={...topology,depths,minDepth:Math.min(...depths)};
+}
+function rally3ForegroundBank(depth){
+ if(!Number.isFinite(depth))return null;
+ prepareRally3BankDepth();const plane=Math.floor(Math.max(35,depth-2)/24)*24;if(plane<=35||plane<=rally3DepthGeometry.minDepth)return null;if(rally3ForegroundMasks.has(plane))return rally3ForegroundMasks.get(plane);
+ const {vertices,edges,depths}=rally3DepthGeometry,world=[];for(let i=0;i<vertices.length;i++)if(depths[i]>=35&&depths[i]<plane)world.push(vertices[i]);
+ for(const [a,b]of edges){const da=depths[a],db=depths[b];for(const near of [35,plane])if((da<near)!==(db<near)){const t=(near-da)/(db-da);world.push(vertices[a].map((v,i)=>v+(vertices[b][i]-v)*t))}}
+ if(world.length<3){rally3ForegroundMasks.set(plane,null);return null}
+ const points=physicalBah2(()=>world.map(p=>project(...p)));points.sort((a,b)=>a.x-b.x||a.y-b.y);const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x),low=[],high=[];
+ for(const p of points){while(low.length>1&&cross(low.at(-2),low.at(-1),p)<=0)low.pop();low.push(p)}for(const p of [...points].reverse()){while(high.length>1&&cross(high.at(-2),high.at(-1),p)<=0)high.pop();high.push(p)}low.pop();high.pop();const hull=low.concat(high);if(hull.length<3){rally3ForegroundMasks.set(plane,null);return null}
+ const outside=new Path2D();outside.rect(-W*4,-H*4,W*9,H*9);outside.moveTo(hull[0].x,hull[0].y);for(const p of hull.slice(1))outside.lineTo(p.x,p.y);outside.closePath();const mask={hull,outside,left:Math.min(...hull.map(p=>p.x)),right:Math.max(...hull.map(p=>p.x)),top:Math.min(...hull.map(p=>p.y)),bottom:Math.max(...hull.map(p=>p.y))};rally3ForegroundMasks.set(plane,mask);return mask;
+}
+function rally3HullContains(mask,x,y){if(!mask)return false;let inside=false;const p=mask.hull;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside}return inside}
+function withRally3DepthMask(depth,draw){const mask=rally3ForegroundBank(depth);if(!mask)return draw();ctx.save();try{ctx.clip(mask.outside,'evenodd');return draw()}finally{ctx.restore()}}
+function collectRally3DepthMaskedObjects(scene){
+ const objects=beforeRally3BankObjects(scene),result=[],complete=rally3ForegroundBank(100000);for(const o of objects){if(!o.bounds){result.push({...o,rally3DepthMasked:true});continue}if(!visibleInsideStage(o.bounds))continue;const b=projectedRenderBounds(o.bounds);if(b.right<0||b.left>W||b.bottom<0||b.top>H)continue;if(!complete||b.right<complete.left||b.left>complete.right||b.bottom<complete.top||b.top>complete.bottom){result.push({...o,rally3DepthMasked:true});continue}const mask=rally3ForegroundBank(o.depth);if(!mask||b.right<mask.left||b.left>mask.right||b.bottom<mask.top||b.top>mask.bottom){result.push({...o,rally3DepthMasked:true});continue}if([[b.left,b.top],[b.right,b.top],[b.right,b.bottom],[b.left,b.bottom]].every(p=>rally3HullContains(mask,...p)))continue;const draw=o.draw;result.push({...o,rally3DepthMasked:true,draw:()=>{ctx.save();try{ctx.clip(mask.outside,'evenodd');draw()}finally{ctx.restore()}}})}return result;
+}
+function drawRally3DepthMaskedMarks(list){const groups=new Map();for(const m of list){if(!m.brakeMark||!Number.isFinite(m.x2))continue;const x=(m.x+m.x2)/2,y=(m.y+m.y2)/2,z=((m.z??rally3LocalHeight(m.x,m.y))+(m.z2??rally3LocalHeight(m.x2,m.y2)))/2,d=Math.floor(securityDepth(x,y,z)/12)*12;if(!groups.has(d))groups.set(d,[]);groups.get(d).push(m)}for(const [d,marks]of groups)withRally3DepthMask(d,()=>beforeRally3BankMarks(marks))}
+const beforeReplayBankSceneryShadow=castScenerySunShadow,beforeReplayBankPersonShadow=castPersonSunShadow;
+castScenerySunShadow=function(s){if(!rally3Race()||!replayView)return beforeReplayBankSceneryShadow(s);const b=sceneryRenderBounds(s);return withRally3DepthMask(securityDepth((b.minX+b.maxX)/2,(b.minY+b.maxY)/2,(b.minZ+b.maxZ)/2),()=>beforeReplayBankSceneryShadow(s))};
+castPersonSunShadow=function(p){return rally3Race()&&replayView?withRally3DepthMask(securityDepth(p.x,p.y,p.z||0),()=>beforeReplayBankPersonShadow(p)):beforeReplayBankPersonShadow(p)};
 
 newMatch();
 
