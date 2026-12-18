@@ -11585,7 +11585,7 @@ function raceMesh(c){
 }
 const monzaStockVolumeMeshes=new WeakMap();
 function monzaStockVolumeMesh(c,mesh){
-  if((activeMap!==7&&activeMap!==18)||c.raceClass!=='stock')return mesh;
+  if(!['stock','rally'].includes(c.raceClass))return mesh;
   let corrected=monzaStockVolumeMeshes.get(mesh);if(corrected)return corrected;
   const clip=(points,axis,bound,sign)=>{
     const result=[];if(!points.length)return result;
@@ -14133,6 +14133,153 @@ castScenerySunShadow=function(s){
  for(let i=0;i<s.stacks.length;i++){if(gone&(1<<i))continue;const t=s.stacks[i],points=Array.from({length:12},(_,j)=>{const a=j*TAU/12,x=t.x+Math.cos(a)*9.4,y=t.y+Math.sin(a)*9.4;return project(x,y,monzaHeight(x,y)+.35)});if(replayView&&points.some(p=>p.depth<35))continue;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}
  ctx.restore();
 };
+
+// Terrain-aligned vehicles, persistent door glazing and animated wind turbines.
+function terrainAlignedCar(c){return !!(c.raceClass&&(c.monzaVehicle&&c.rollover&&!c.monzaFalling&&!c.monzaExitedBank||rally3Race()&&(Math.abs(c.y)>100||c.rollover)))}
+const terrainCarFrames=new WeakMap();
+function vehicleTerrainFrame(c){
+ const old=terrainCarFrames.get(c),width=c.raceWidth||c.rollBaseW||c.w;if(old&&old.x===c.x&&old.y===c.y&&old.angle===c.angle&&old.l===c.l&&old.width===width&&old.map===activeMap)return old;
+ const co=Math.cos(c.angle),si=Math.sin(c.angle),du=c.l*.34,dv=width*.4,floor=(x,y)=>c.monzaVehicle?monzaVehicleGround(c,x,y):rally3LocalHeight(x,y),along=(floor(c.x+co*du,c.y+si*du)-floor(c.x-co*du,c.y-si*du))/(2*du),across=(floor(c.x-si*dv,c.y+co*dv)-floor(c.x+si*dv,c.y-co*dv))/(2*dv),gx=along*co-across*si,gy=along*si+across*co;
+ const unit=v=>{const length=Math.hypot(...v)||1;return v.map(n=>n/length)},normal=unit([-gx,-gy,1]),forward=unit([co,si,along]),side=unit([normal[1]*forward[2]-normal[2]*forward[1],normal[2]*forward[0]-normal[0]*forward[2],normal[0]*forward[1]-normal[1]*forward[0]]),frame={x:c.x,y:c.y,angle:c.angle,l:c.l,width,map:activeMap,normal,forward,side};terrainCarFrames.set(c,frame);return frame;
+}
+const beforeTerrainAlignedPoint=carPoint;
+carPoint=function(c,u,v,z=0){
+ if(!terrainAlignedCar(c))return beforeTerrainAlignedPoint(c,u,v,z);
+ const frame=vehicleTerrainFrame(c),{normal:n,forward:f,side:s}=frame,scale=raceProfiles[c.raceClass].scale,mid=c.h/2,roll=c.roll||0;if(frame.roll!==roll){frame.roll=roll;frame.cr=Math.cos(roll);frame.sr=Math.sin(roll)}u*=scale[0];v*=scale[1];z=z*scale[2]-mid;
+ const lateral=v*frame.cr-z*frame.sr,height=v*frame.sr+z*frame.cr;
+ return[c.x+f[0]*u+s[0]*lateral+n[0]*height,c.y+f[1]*u+s[1]*lateral+n[1]*height,c.z+mid+(c.rollLift||0)+f[2]*u+s[2]*lateral+n[2]*height];
+};
+const beforeTerrainSupport=settleRaceSupport;
+settleRaceSupport=function(c){if(terrainAlignedCar(c))terrainCarFrames.delete(c);return beforeTerrainSupport(c)};
+const beforeTerrainHillSuspension=updateRallySuspension;
+updateRallySuspension=function(c,...args){beforeTerrainHillSuspension(c,...args);if(rally3Race()&&terrainAlignedCar(c))settleRaceSupport(c)};
+
+// Every side pane belongs to its door. Both faces render, including low cameras.
+const universalGlassMeshes=new WeakMap(),beforeUniversalGlassMesh=raceMesh;
+raceMesh=function(c){
+ if(!['stock','rally'].includes(c.raceClass))return beforeUniversalGlassMesh(c);
+ const mesh=beforeMonzaSideGlassMesh(c);if(universalGlassMeshes.has(mesh))return universalGlassMeshes.get(mesh);
+ const result=[];
+ for(const face of mesh){
+  if(face.color!=='#405b68'||face.points.length!==4||Math.abs(face.center[1])<6){result.push(face);continue}
+  const side=Math.sign(face.center[1]),panel=side<0?'doorNeg':'doorPos',points=face.points.map(p=>[p[0],p[1]+side*.32,p[2]+.04]),center=points.reduce((a,p)=>a.map((v,i)=>v+p[i]/points.length),[0,0,0]);
+  const glass={...face,points,center,panel,color:'#527e94',persistentSideGlass:true};result.push(glass,{...glass,points:[...points].reverse(),normal:face.normal.map(n=>-n)});
+ }
+ universalGlassMeshes.set(mesh,result);return result;
+};
+
+function windTurbinePoint(s,u,v,z){const co=Math.cos(s.angle||0),si=Math.sin(s.angle||0);return[s.x+co*u-si*v,s.y+si*u+co*v,s.ground+z]}
+function drawWindTurbine(s){
+ const q=(u,v,z)=>windTurbinePoint(s,u,v,z),h=s.towerHeight;
+ for(let i=0;i<4;i++){const a=i*TAU/4,b=(i+1)*TAU/4;poly([q(Math.cos(a)*5,Math.sin(a)*5,3),q(Math.cos(b)*5,Math.sin(b)*5,3),q(Math.cos(b)*2.7,Math.sin(b)*2.7,h),q(Math.cos(a)*2.7,Math.sin(a)*2.7,h)],i%2?'#b2c0bb':'#d6ded9')}
+ poly([q(-8,-8,0),q(8,-8,0),q(8,8,0),q(-8,8,0)],'#899c94');
+ const hub=q(7,0,h);sphere(...hub,5,'#b9c9c4');
+ for(let blade=0;blade<3;blade++){const angle=windRotorAngle(s)+blade*TAU/3,point=(r,w)=>q(9,Math.cos(angle)*r-Math.sin(angle)*w,h+Math.sin(angle)*r+Math.cos(angle)*w);poly([point(4,-2.8),point(19,-4.5),point(s.rotorRadius,-1.1),point(s.rotorRadius+2,.5),point(22,2.2)],'#dbe5df')}
+}
+function windFacingAngle(x,y){
+ if(rally3Race()||[10,20].includes(activeMap)){const p=bah2Path(x),q=bah2Position(x,y),dx=spaCamera.x-q[0],dy=spaCamera.y-q[1];return Math.atan2(-dx*p.ty+dy*p.tx,dx*p.tx+dy*p.ty)}
+ const eye=[3,16].includes(activeMap)?spaCamera:[2,5,9,11,12,13].includes(activeMap)?rallyLiveCamera:[7,18].includes(activeMap)?classicLiveEye:{x:100000,y:100000};return Math.atan2(eye.y-y,eye.x-x);
+}
+function addWindTurbines(){
+ const trees=scenery.filter(s=>s.rallyTree||s.monzaBackdrop||s.spaBackdrop||s.stockTree||/tree/i.test(s.category||'')).length,bah2=[10,20].includes(activeMap);if(!bah2&&trees<12)return;
+ let sites;if(bah2)sites=[[-1180,310,27],[-1440,310,0]];
+ else if(rally3Race())sites=[[-1180,410],[850,-350]];
+ else if([6,7,17,18].includes(activeMap))sites=[[-630,390],[560,420]];
+ else if([3,16].includes(activeMap))sites=[[-860,380],[650,440]];
+ else if([9,13].includes(activeMap))sites=[[-950,445],[-600,-440]];
+ else if([5,11].includes(activeMap))sites=[[-890,390],[590,450]];
+ else sites=[[-650,420],[580,420]];
+ const count=bah2||trees>40?2:1;
+ for(const [i,site]of sites.slice(0,count).entries()){const bounds=stageBounds[activeMap],x=clamp(site[0],bounds[0]+85,bounds[1]-85),y=clamp(site[1],bounds[2]+85,bounds[3]-85),g=site[2],ground=g??(rally3Race()?rally3LocalHeight(x,y):trackReceiverHeight(x,y)),s={x,y,w:166,d:166,h:310,ground,category:'windTurbine',windTurbine:true,towerHeight:205+i*12,rotorRadius:73,phase:i*2+seeded(i,citySeed+3500)*TAU,angle:windFacingAngle(x,y),indestructible:true,colliders:[]};addMapScenery(s,rect(x-83,y-83,166,166),drawWindTurbine)}
+}
+const beforeWindCity=generateMatchCity;
+generateMatchCity=function(){beforeWindCity();addWindTurbines()};
+const beforeWindBounds=sceneryRenderBounds;
+sceneryRenderBounds=function(s){return s.windTurbine?solidRenderBounds(s.x-83,s.y-83,166,166,s.ground,310):beforeWindBounds(s)};
+const beforeWindScenery=drawScenery,beforeWindReplayScenery=drawReplayScenery;
+drawScenery=function(s){return s.windTurbine?s.f():beforeWindScenery(s)};
+drawReplayScenery=function(s){return s.windTurbine?s.f():beforeWindReplayScenery(s)};
+const beforeWindShadow=castScenerySunShadow,beforeWindPointCasters=pointLightSceneryCasters;
+castScenerySunShadow=function(s){if(!s.windTurbine)return beforeWindShadow(s);if(!visibleInsideStage(sceneryRenderBounds(s)))return;fillSunShadowLine([s.x,s.y,s.ground],[s.x,s.y,s.ground+7],4)};
+pointLightSceneryCasters=function(s){return s.windTurbine?[]:beforeWindPointCasters(s)};
+
+const beforeCaosPrompt=initializeMapRound;
+initializeMapRound=function(){beforeCaosPrompt();if(state==='ready'){const button=$('stockTrigger');button.textContent='Iniciar CAOS em '+mapNames[activeMap];button.setAttribute('aria-label',button.textContent);button.hidden=false}};
+const beforeCaosStockArm=armStockTrigger,beforeCaosRallyArm=armRallyTrigger,beforeCaosSpaArm=armSpaTrigger;
+function hideArmedCaos(){const button=$('stockTrigger');if(button.disabled||state==='running')button.hidden=true}
+armStockTrigger=function(){const result=beforeCaosStockArm();hideArmedCaos();return result};
+armRallyTrigger=function(){const result=beforeCaosRallyArm();hideArmedCaos();return result};
+armSpaTrigger=function(){const result=beforeCaosSpaArm();hideArmedCaos();return result};
+
+// Monza crest geometry and replay-safe, trackside wind-turbine impacts.
+function monzaCircuit(){return [6,7,17,18].includes(activeMap)}
+function monzaCrestPoint(x,lift=0){const y=monzaCenter(x)+135;return[x,y,8+.8*260*260/520+lift]}
+function monzaEdgeRailPoint(x,lift=0){const p=monzaCrestPoint(x,lift);p[1]+=2.8;return p}
+function drawMonzaEdgeRail(s){
+ for(const h of [8,18])for(let x=s.a[0];x<s.b[0]-.01;x+=6)line(monzaEdgeRailPoint(x,h),monzaEdgeRailPoint(Math.min(s.b[0],x+6),h),h===18?'#495b53':'#65756b',3.5);
+ for(const x of [s.a[0],s.b[0]]){const p=monzaEdgeRailPoint(x);line([p[0],p[1],p[2]+.2],[p[0],p[1],p[2]+21],'#6b7970',3.5)}
+}
+const beforeExactCrestBuild=buildMonzaStage;
+buildMonzaStage=function(){beforeExactCrestBuild();for(const s of scenery){if(s.category!=='monzaRail')continue;s.a=monzaEdgeRailPoint(s.a[0]);s.b=monzaEdgeRailPoint(s.b[0]);s.cx=(s.a[0]+s.b[0])/2;s.cy=monzaCenter(s.cx)+137.8;s.ground=s.a[2];s.angle=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]);s.l=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);s.f=()=>drawMonzaEdgeRail(s);sceneryCache.delete(s)}};
+const beforeExactCrestDraw=drawScenery,beforeExactCrestReplay=drawReplayScenery,beforeExactCrestBounds=sceneryRenderBounds;
+drawScenery=function(s){return monzaCircuit()&&s.category==='monzaRail'?drawMonzaEdgeRail(s):beforeExactCrestDraw(s)};
+drawReplayScenery=function(s){return monzaCircuit()&&s.category==='monzaRail'?drawMonzaEdgeRail(s):beforeExactCrestReplay(s)};
+sceneryRenderBounds=function(s){return monzaCircuit()&&s.category==='monzaRail'?renderBounds([s.a,s.b,...[s.a,s.b].map(p=>[p[0],p[1],p[2]+23])]):beforeExactCrestBounds(s)};
+
+let monzaWindMaskKey='',monzaWindMask=null;
+const monzaWindBuffers=new WeakMap();
+function monzaWindBankMask(){
+ const key=[activeMap,citySerial,W,H,DPR,ox,oy,replayView?replayFocalLength():scale,replayView?JSON.stringify([SECURITY_POLE,cameraForward,cameraRight,cameraUp]):'live'].join('|');if(key===monzaWindMaskKey&&monzaWindMask)return monzaWindMask;
+ const opaque=new Path2D(),append=world=>{if(replayView)world=clipSecurityPolygon(world);if(world.length<3)return;let points=world.map(p=>project(...p));const area=points.reduce((n,p,i)=>{const b=points[(i+1)%points.length];return n+p.x*b.y-b.x*p.y},0);if(area<0)points.reverse();points.forEach((p,i)=>i?opaque.lineTo(p.x,p.y):opaque.moveTo(p.x,p.y));opaque.closePath()};
+ for(let x=-900;x<900;x+=28){const b=Math.min(900,x+28);for(let band=0;band<13;band++){const a=-125+band*20,c=a+20;append([monzaPoint(x,a,.3),monzaPoint(b,a,.3),monzaPoint(b,c,.3),monzaPoint(x,c,.3)])}}
+ for(let x=-900;x<900;x+=36){const a=monzaCrestPoint(x),b=monzaCrestPoint(Math.min(900,x+36));append([[a[0],a[1],8],[b[0],b[1],8],b,a])}
+ const image=document.createElement('canvas');image.width=Math.ceil(W*DPR);image.height=Math.ceil(H*DPR);const painter=image.getContext('2d');painter.setTransform(DPR,0,0,DPR,0,0);painter.fillStyle='#000';painter.fill(opaque);
+ monzaWindMaskKey=key;return monzaWindMask={opaque,image,footHidden:new WeakMap()};
+}
+function withMonzaWindBank(s,draw){
+ if(!monzaCircuit()||s.y-monzaCenter(s.x)<=135)return draw();if(!replayView&&![7,18].includes(activeMap))return draw();
+ const mask=monzaWindBankMask();let hidden=mask.footHidden.get(s);if(hidden===undefined){hidden=!replayView||monzaTerrainBlocks(s.x,s.y,s.ground+2);mask.footHidden.set(s,hidden)}if(!hidden)return draw();
+ if(windActivePose?.s===s&&windActivePose.lift>5)return draw();
+ const b=projectedRenderBounds(sceneryRenderBounds(s)),left=Math.max(0,Math.floor(b.left)-3),top=Math.max(0,Math.floor(b.top)-3),right=Math.min(W,Math.ceil(b.right)+3),bottom=Math.min(H,Math.ceil(b.bottom)+3);if(right<=left||bottom<=top)return;
+ let buffer=monzaWindBuffers.get(s);if(!buffer){buffer=document.createElement('canvas');monzaWindBuffers.set(s,buffer)}const width=Math.ceil((right-left)*DPR),height=Math.ceil((bottom-top)*DPR);if(buffer.width!==width||buffer.height!==height){buffer.width=width;buffer.height=height}
+ const original=ctx,painter=buffer.getContext('2d');painter.setTransform(1,0,0,1,0,0);painter.clearRect(0,0,width,height);painter.setTransform(DPR,0,0,DPR,-left*DPR,-top*DPR);ctx=painter;try{draw()}finally{ctx=original}
+ painter.setTransform(1,0,0,1,0,0);painter.globalCompositeOperation='destination-out';painter.drawImage(mask.image,-left*DPR,-top*DPR);painter.globalCompositeOperation='source-over';ctx.drawImage(buffer,left,top,width/DPR,height/DPR);
+}
+
+function windBorderDistance(s){
+ if(monzaCircuit()){const off=s.y-monzaCenter(s.x);return off>=0?off-135:-off-125}
+ const route=variedTrafficRoute(),spa=[3,8,10,16,19,20].includes(activeMap)||rally3Race(),road=spa?([10,20].includes(activeMap)||rally3Race()?0:spaY(s.x)):[2,5,9,11,12,13].includes(activeMap)?rallyRoadY(s.x):stockCenter(s.x),half=spa?route.half:route.width||route.edge||90;return Math.abs(s.y-road)-half;
+}
+function configureWindInteraction(s){
+ s.windHittable=windBorderDistance(s)<=120;s.indestructible=true;s.colliders=s.windHittable?[{x:s.x-6,y:s.y-6,w:12,d:12,zMin:s.ground,zMax:s.ground+s.towerHeight}]:[];
+}
+const beforeWindInteractionCity=generateMatchCity;
+generateMatchCity=function(){beforeWindInteractionCity();for(const s of scenery)if(s.windTurbine)configureWindInteraction(s)};
+function windState(s){
+ if(replayView){const entry=replayFrames[replayIndex]?.windTurbines?.find(p=>p.index===scenery.indexOf(s));return entry||{fallen:false}}
+ return {fallen:!!s.windFallen,fallAt:s.windFallAt,rotorStop:s.windRotorStop,dx:s.windFallX,dy:s.windFallY};
+}
+function windRotorAngle(s){const state=windState(s);return state.fallen?state.rotorStop:worldTime*.78+s.phase}
+function toppleTracksideWind(s,c){
+ if(!s.windHittable||s.windFallen)return false;const speed=Math.hypot(c.vx,c.vy),length=speed||1;s.windFallen=true;s.windFallAt=worldTime;s.windRotorStop=worldTime*.78+s.phase;s.windFallX=speed>1?c.vx/length:1;s.windFallY=speed>1?c.vy/length:0;s.colliders=[];sceneryCache.delete(s);navRevision++;return true;
+}
+const beforeWindImpact=hitIndestructible;
+hitIndestructible=function(s,c,contact,speed){if(s.windTurbine&&s.windHittable&&state==='running'&&speed>18){const vx=c.vx,vy=c.vy;beforeWindImpact(s,c,contact,speed);toppleTracksideWind(s,{vx,vy});return}return beforeWindImpact(s,c,contact,speed)};
+const beforeWindCapture=captureReplayFrame;
+captureReplayFrame=function(time){const frame=beforeWindCapture(time);frame.windTurbines=[];scenery.forEach((s,index)=>{if(s.windTurbine&&s.windFallen)frame.windTurbines.push({index,fallen:true,fallAt:s.windFallAt,rotorStop:s.windRotorStop,dx:s.windFallX,dy:s.windFallY})});return frame};
+
+const beforeFallingWindPoint=windTurbinePoint,beforeFallingWindDraw=drawWindTurbine;
+let windActivePose=null;
+function windRawFallPoint(s,u,v,z,pose){const p=beforeFallingWindPoint(s,u,v,z),x=p[0]-s.x,y=p[1]-s.y,along=x*pose.dx+y*pose.dy,shift=along*(pose.co-1)+z*pose.si;return[p[0]+pose.dx*shift,p[1]+pose.dy*shift,s.ground+z*pose.co-along*pose.si]}
+function windFallPose(s){
+ const state=windState(s);if(!state.fallen)return null;const t=clamp((worldTime-state.fallAt)/2.2,0,1),angle=Math.PI/2*t*t*(3-2*t),pose={s,dx:state.dx,dy:state.dy,co:Math.cos(angle),si:Math.sin(angle),lift:0};
+ const points=Array.from({length:8},(_,i)=>[0,0,s.towerHeight*i/7]);for(let i=0;i<3;i++){const a=state.rotorStop+i*TAU/3;points.push([9,Math.cos(a)*(s.rotorRadius+2),s.towerHeight+Math.sin(a)*(s.rotorRadius+2)])}
+ for(const q of points){const p=windRawFallPoint(s,...q,pose),floor=rally3Race()?rally3LocalHeight(p[0],p[1]):trackReceiverHeight(p[0],p[1]);pose.lift=Math.max(pose.lift,floor+.3-p[2])}return pose;
+}
+windTurbinePoint=function(s,u,v,z){const pose=windActivePose?.s===s?windActivePose:windFallPose(s);if(!pose)return beforeFallingWindPoint(s,u,v,z);const p=windRawFallPoint(s,u,v,z,pose);p[2]+=pose.lift;return p};
+drawWindTurbine=function(s){const old=windActivePose;windActivePose=windFallPose(s);try{return withMonzaWindBank(s,()=>beforeFallingWindDraw(s))}finally{windActivePose=old}};
+const beforeFallingWindBounds=sceneryRenderBounds;
+sceneryRenderBounds=function(s){if(!s.windTurbine||!windState(s).fallen)return beforeFallingWindBounds(s);const pose=windFallPose(s),old=windActivePose;windActivePose=pose;try{const points=[];for(const u of [-9,9])for(const v of [-s.rotorRadius-8,s.rotorRadius+8])for(const z of [0,s.towerHeight+s.rotorRadius+8])points.push(windTurbinePoint(s,u,v,z));return renderBounds(points)}finally{windActivePose=old}};
 
 // Rain circuit variants: shared geometry, wet grip and bounded visual effects.
 const rainCourses={16:3,17:6,18:7,19:8,20:10};
