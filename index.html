@@ -3185,8 +3185,8 @@ function drawCCTVLargeOSD(frame){
   const {font,pad,leftWidth,rightWidth,height}=cctvHUDLayout(),right=W-pad;
   ctx.save();ctx.textBaseline='top';ctx.shadowColor='#000b';ctx.shadowBlur=3;
   ctx.fillStyle='#04141bd1';ctx.fillRect(pad-10,pad-8,leftWidth,height);ctx.fillRect(right-rightWidth+10,pad-8,rightWidth,height);
-  ctx.textAlign='left';ctx.fillStyle='#e5f7ed';ctx.font='bold '+font+'px monospace';ctx.fillText(((activeMap===1||(activeMap===6||activeMap===7))?(activeMap===6||activeMap===7)?'CAM 05 / MONZA C1':'HELI 01 / STOCK CAR':((activeMap===3||(activeMap===10||activeMap===14||activeMap===15))||activeMap===8)?(activeMap===8?'CAM 08 / F1 BAHREIN':'CAM 03 / F1 SPA'):(activeMap===5||activeMap===11)?'CAM 04 / RALLY ORIGINS':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':(activeMap===9?'CAM 09 / RALLY 2':'CAM 02 / RALLY')))))),pad,pad);
-  ctx.font=Math.max(11,font-9)+'px monospace';ctx.fillStyle='#bcd9cf';ctx.fillText((activeMap===1||(activeMap===6||activeMap===7))?(activeMap===6||activeMap===7)?'REPLAY · POSTE FIXO · GRANDE ANGULAR':'REPLAY · GRANDE ANGULAR':((activeMap===3||(activeMap===10||activeMap===14||activeMap===15))||activeMap===8)?(activeMap===8?'REPLAY · RETA PRINCIPAL':'REPLAY · EAU ROUGE — RAIDILLON'):(activeMap===5||activeMap===11)?'REPLAY · DRONE — GRANDE ANGULAR':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':(activeMap===9?'REPLAY · CÂMERA LATERAL FIXA':'REPLAY · DRONE EM ASCENSÃO'))))),pad,pad+font+13);
+  ctx.textAlign='left';ctx.fillStyle='#e5f7ed';ctx.font='bold '+font+'px monospace';ctx.fillText(((activeMap===1||(activeMap===6||activeMap===7))?(activeMap===6||activeMap===7)?'CAM 05 / MONZA C1':'HELI 01 / STOCK CAR':((activeMap===3||(activeMap===10||activeMap===14||activeMap===15))||activeMap===8)?(activeMap===8?'CAM 08 / F1 BAHREIN':'CAM 03 / F1 SPA'):(activeMap===5||activeMap===11)?'CAM 04 / RALLY ORIGINS':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':((activeMap===9||activeMap===13)?'CAM 09 / RALLY 2':(activeMap===9?'CAM 09 / RALLY 2':(activeMap===9?'CAM 09 / RALLY 2':'CAM 02 / RALLY'))))))),pad,pad);
+  ctx.font=Math.max(11,font-9)+'px monospace';ctx.fillStyle='#bcd9cf';ctx.fillText((activeMap===1||(activeMap===6||activeMap===7))?(activeMap===6||activeMap===7)?'REPLAY · POSTE FIXO · GRANDE ANGULAR':'REPLAY · GRANDE ANGULAR':((activeMap===3||(activeMap===10||activeMap===14||activeMap===15))||activeMap===8)?(activeMap===8?'REPLAY · RETA PRINCIPAL':'REPLAY · EAU ROUGE — RAIDILLON'):(activeMap===5||activeMap===11)?'REPLAY · DRONE — GRANDE ANGULAR':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':((activeMap===9||activeMap===13)?'REPLAY · CÂMERA LATERAL FIXA':(activeMap===9?'REPLAY · CÂMERA LATERAL FIXA':(activeMap===9?'REPLAY · CÂMERA LATERAL FIXA':'REPLAY · DRONE EM ASCENSÃO')))))),pad,pad+font+13);
   const total=SUN.hour*3600+Math.floor(frame.time),time=[Math.floor(total/3600)%24,Math.floor(total/60)%60,total%60].map(n=>String(n).padStart(2,'0')).join(':');
   ctx.textAlign='right';ctx.font='bold '+(font-2)+'px monospace';ctx.fillStyle='#f2f9f5';ctx.fillText('REC · GRAVAÇÃO',right,pad);
   ctx.fillStyle=Math.floor(frame.time*2)%2?'#a73f3f':'#ff625b';ctx.beginPath();ctx.arc(right-rightWidth+font*.8,pad+font*.45,Math.max(5,font*.24),0,TAU);ctx.fill();
@@ -12942,9 +12942,9 @@ const beforeEntryDofGround=drawGround;
 drawGround=function(){
   if(!replayView&&!replayActive&&!newsReplayRendering&&[1,2,3,5,6,7,8,9,12,10,11,13,14,15].includes(activeMap)){
     const route=((activeMap===3||(activeMap===10||activeMap===14||activeMap===15))||activeMap===8)?spaRoute:[2,5,9,12,11,13].includes(activeMap)?rallyRoute:stockTrack,m=ctx.getTransform(),half=route.half??route.width??route.edge;
-    const focusGate=activeMap===8?spaRoute.gate+545:route.gate,lift=activeMap===8?135:0;
+    const focusGate=activeMap===8?spaRoute.gate+625:route.gate,lift=activeMap===8?135:0;
     const at=(x,off=0)=>{const y=circuitRoadY(x)+off,p=project(x,y,trackReceiverHeight(x,y)+lift);return{x:(m.a*p.x+m.c*p.y+m.e)/DPR,y:(m.b*p.x+m.d*p.y+m.f)/DPR}};
-    const depthStart=route.start+(activeMap===8?80:0),reference=at(depthStart),middle=(depthStart+focusGate)/2,strongAt=depthStart+(focusGate-depthStart)*.25;
+    const depthStart=route.start+(activeMap===8?160:0),reference=at(depthStart),middle=(depthStart+focusGate)/2,strongAt=depthStart+(focusGate-depthStart)*.25;
     entryDofBands={soft:entryDofHalfPlane(at(focusGate,-half),at(focusGate,half),reference),medium:entryDofHalfPlane(at(middle,-half),at(middle,half),reference),strong:entryDofHalfPlane(at(strongAt,-half),at(strongAt,half),reference),gate:focusGate,trigger:route.gate,middle,strongAt,start:depthStart};
   }
   return beforeEntryDofGround();
@@ -13324,6 +13324,11 @@ function drawBahLamp(s){
  line([s.x,s.y,165],[s.x,s.y-22,171],'#b3bcb1',2);box(s.x-18,s.y-28,36,10,7,'#c8c9b6','#667a73','#a2afa4',169);
  if(SUN.night)glowAt(s.x,s.y-23,168,25,'#ffedc0',.65);
 }
+function drawBahAdvert(s){
+ for(const dx of [7,57])box(s.x+dx,s.y+2,3,3,7,'#8e9b97','#667b78','#798f87');
+ box(s.x,s.y,67,4,16,'#e3ded0','#b2b8a6','#d6d8ca',6);
+ if(!shadowPass)faceText('GULF AIR',s.x+33,s.y+4.1,10,7,'#34625d');
+}
 function bahrainReplayPose(){return {position:{x:850,y:244,z:112},target:{x:170,y:0,z:12}}}
 function drawBahCameraPole(s){
  box(s.x-6,s.y-6,12,12,5,'#b8b9aa','#75867e','#939e91');line([s.x,s.y,5],[s.x,s.y,110],'#a8b5af',3);
@@ -13349,14 +13354,13 @@ buildSpaStage=function(){
  if(activeMap!==8)return beforeBahrainBuild();citySerial++;citySeed=Math.floor(Math.random()*0xffffffff)>>>0;scenery.length=0;sceneBounds.clear();sceneryCache.clear();navRevision++;navCache=null;spaTireWalls=[];spaFloodlights=[];spaBaseMeshKey=-1;
  for(let x=-1080;x<850;x+=245){
   bahAdd({x,y:-400,w:238,d:112,h:75,category:'bahPit'},drawBahPit);
-  bahAdd({x,y:212,w:238,d:5,h:78,category:'bahFence'},drawBahFence);
-  bahAdd({x,y:-283,w:238,d:5,h:78,category:'bahFence'},drawBahFence);
+  for(const y of [212,-283]){const fence=bahAdd({x,y,w:238,d:5,h:78,category:'bahFence'},drawBahFence);fence.colliders=[{x,y,w:245,d:5,zMin:0,zMax:78}]}
  }
  for(let x=-1010;x<600;x+=310)bahAdd({x,y:258,w:290,d:110,h:110,category:'spaStand',bahrainStand:true},drawBahStand);
  bahAdd({x:-930,y:-520,w:120,d:120,h:200,category:'bahTower'},drawBahTower);
  for(const x of [-790])bahAdd({x,y:-205,w:18,d:414,h:125,category:'bahGantry'},drawBahGantry);
  for(let x=-950;x<940;x+=300)for(const side of [-1,1]){const y=side*222,s=bahAdd({x,y,w:40,d:35,h:180,category:'bahLamp',lightX:x,lightY:y-side*85,lightZ:170},drawBahLamp);spaFloodlights.push(s)}
- for(let x=-900;x<780;x+=220)bahAdd({x,y:183,w:67,d:7,h:22,category:'bahAdvert'},s=>{box(s.x,s.y,67,4,21,'#e3ded0','#b2b8a6','#d6d8ca');faceText('GULF AIR',s.x+33,s.y+4.1,7,7,'#34625d')});
+ for(let x=-900;x<780;x+=220){const s=bahAdd({x,y:183,w:67,d:7,h:22,category:'bahAdvert',material:'metal'},drawBahAdvert);s.indestructible=false;s.colliders=[{x,y:183,w:67,d:7,zMin:0,zMax:22}]}
  // Solid barriers use the existing track collision envelope; cones remain off-road.
  const model={...makeCar(650,-235,0,'#e4e2d7','stockCar'),l:75,w:34,h:28,mass:1.55,stockPaint:4,stockNumber:0,safetyCar:true,stockService:true};
  addMapScenery({x:610,y:-254,w:80,d:38,h:40,ground:0,model,bahrainSafetyCar:true,category:'bahSafetyCar',indestructible:true,colliders:[{x:612,y:-252,w:76,d:34,zMin:0,zMax:28}]},rect(610,-254,80,38),drawBahSafetyCar);
@@ -13620,9 +13624,9 @@ const beforeRally2Build=buildRallyStage;
 buildRallyStage=function(){
  if((activeMap!==9&&activeMap!==13))return beforeRally2Build();configureRallyVariant(9);citySerial++;citySeed=Math.floor(Math.random()*0xffffffff)>>>0;scenery.length=0;sceneBounds.clear();sceneryCache.clear();navRevision++;navCache=null;rally2GroundKey='';
  for(const side of [-1,1])for(let row=0;row<3;row++)for(let i=0;i<18;i++){
-  const id=i+row*23+(side+1)*71,x=-1120+i*124+(seeded(id,citySeed+2501)-.5)*55,off=side*(154+row*92+(seeded(id,2502)-.5)*38),y=rallyRoadY(x)+off;
+  const id=i+row*23+(side+1)*71,x=-1120+i*124+(seeded(id,citySeed+2501)-.5)*55,off=side*(154+row*92+(seeded(id,2502)-.5)*38+(side<0?65:0)),y=rallyRoadY(x)+off;
   if(x>960||Math.abs(y)>600||row===0&&side<0&&x>-300&&x<650)continue;
-  const h=145+seeded(id,2504)*65,r=38+seeded(id,2505)*25,background=row>0,s={x,y,h,r,w:r*2,d:r*2,crownRadius:r,forestTone:rally2Palette[id%rally2Palette.length],rallyVariation:0,rallyTree:true,rally2Backdrop:background,groundOnly:background,category:'tree',material:'tree',indestructible:background||seeded(id,2506)>.3};
+  const nearScale=side<0?.70:1,h=(145+seeded(id,2504)*65)*nearScale,r=(38+seeded(id,2505)*25)*nearScale,background=row>0,s={x,y,h,r,w:r*2,d:r*2,crownRadius:r,forestTone:rally2Palette[id%rally2Palette.length],rallyVariation:0,rallyTree:true,rally2Backdrop:background,groundOnly:background,category:'tree',material:'tree',indestructible:background||seeded(id,2506)>.3};
   rally2Add(s,drawRallyTreeOnTerrain);if(!s.indestructible)s.colliders=[{x:x-4,y:y-4,w:8,d:8,zMin:s.ground,zMax:s.ground+h*.65}];
  }
  for(const side of [-1,1])for(let x=-1080;x<920;x+=105){const s={x,y:rallyRoadY(x)+side*112,w:100,d:7,h:25,side,category:'rally2Rail',material:'wood',indestructible:false};s.railSegments=rally2RailCollision(s);s.colliders=s.railSegments.map(p=>({x:p.x-Math.abs(Math.cos(p.angle))*p.l/2-4,y:p.y-Math.abs(Math.sin(p.angle))*p.l/2-4,w:Math.abs(Math.cos(p.angle))*p.l+8,d:Math.abs(Math.sin(p.angle))*p.l+8,zMin:p.zMin,zMax:p.zMax}));rally2Add(s,drawRally2Rail);const ys=s.railSegments.map(p=>p.y);sceneBounds.set(s,rect(x,Math.min(...ys)-8,100,Math.max(...ys)-Math.min(...ys)+16))}
@@ -14084,6 +14088,67 @@ function drawRally3DepthMaskedMarks(list){const groups=new Map();for(const m of 
 const beforeReplayBankSceneryShadow=castScenerySunShadow,beforeReplayBankPersonShadow=castPersonSunShadow;
 castScenerySunShadow=function(s){if(!rally3Race()||!replayView)return beforeReplayBankSceneryShadow(s);const b=sceneryRenderBounds(s);return withRally3DepthMask(securityDepth((b.minX+b.maxX)/2,(b.minY+b.maxY)/2,(b.minZ+b.maxZ)/2),()=>beforeReplayBankSceneryShadow(s))};
 castPersonSunShadow=function(p){return rally3Race()&&replayView?withRally3DepthMask(securityDepth(p.x,p.y,p.z||0),()=>beforeReplayBankPersonShadow(p)):beforeReplayBankPersonShadow(p)};
+
+// Race audio is attached to simulation events, never to replay rendering.
+function emitRaceSkid(c,initial=false){
+ if(state!=='running'||sessionPaused||replayActive||replayView||!soundOn||!audio||audio.state!=='running')return;
+ const speed=Math.hypot(c.vx,c.vy),slip=speed>2?Math.abs(Math.sin(Math.atan2(c.vy,c.vx)-c.angle)):0;
+ if(!initial&&(firstCrashAt===null||speed<34||(!c.braking&&slip<.16)||!c.affected&&!c.braking))return;
+ if(c.rollover||c.monzaFalling||c.z-trackReceiverHeight(c.x,c.y)>12||worldTime-(c.raceSkidAt??-99)<.28)return;
+ c.raceSkidAt=worldTime;
+ const now=audio.currentTime,noise=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain(),osc=audio.createOscillator(),toneGain=audio.createGain(),loose=[2,5,9,11,12,13,14,15].includes(activeMap);
+ noise.buffer=noiseBuffer;filter.type='bandpass';filter.frequency.value=loose?950:1650+slip*700;filter.Q.value=2.5;
+ gain.gain.setValueAtTime(.001,now);gain.gain.exponentialRampToValueAtTime(loose?.027:.038,now+.025);gain.gain.exponentialRampToValueAtTime(.001,now+.26);
+ noise.connect(filter);filter.connect(gain);gain.connect(master);noise.start(now,0,.28);noise.stop(now+.28);
+ osc.type='triangle';osc.frequency.setValueAtTime(600+slip*500,now);osc.frequency.linearRampToValueAtTime(430+slip*300,now+.25);
+ toneGain.gain.setValueAtTime(.001,now);toneGain.gain.linearRampToValueAtTime(loose?.006:.012,now+.03);toneGain.gain.exponentialRampToValueAtTime(.001,now+.26);osc.connect(toneGain);toneGain.connect(master);osc.start(now);osc.stop(now+.28);
+}
+function emitRacePass(c){
+ if(!soundOn||!audio||audio.state!=='running')return;
+ const now=audio.currentTime,type=c.raceClass||c.spaClass,base=type==='ftruck'?105:type==='formula'?430:type==='classic'?300:180,gain=audio.createGain(),filter=audio.createBiquadFilter();
+ filter.type='lowpass';filter.frequency.setValueAtTime(2300,now);filter.frequency.linearRampToValueAtTime(850,now+.7);
+ gain.gain.setValueAtTime(.001,now);gain.gain.exponentialRampToValueAtTime(.068,now+.18);gain.gain.exponentialRampToValueAtTime(.001,now+.7);filter.connect(gain);gain.connect(master);
+ for(const ratio of [1,2.01]){const osc=audio.createOscillator();osc.type=ratio===1?'sawtooth':'triangle';osc.frequency.setValueAtTime(base*1.5*ratio,now);osc.frequency.exponentialRampToValueAtTime(base*2.1*ratio,now+.18);osc.frequency.exponentialRampToValueAtTime(base*.58*ratio,now+.7);osc.connect(filter);osc.start(now);osc.stop(now+.73)}
+}
+function updateRacePassAudio(c){
+ if(!['ready','running'].includes(state)||sessionPaused||replayActive||replayView)return;
+ const line=variedTrafficRoute().end-80,previous=c.passAudioPreviousX??c.x-c.vx*.016;c.passAudioPreviousX=c.x;
+ if(previous>line||c.x<line||c.vx<=0||c.finishPassHeard)return;
+ c.finishPassHeard=true;
+ if(!c.damage&&!c.spaHit&&!c.stockHit&&!c.rallyHit&&!c.affected&&!c.rollover&&!c.sunk)emitRacePass(c);
+}
+// Remove the old SPA-only sound, which fired too early and skipped close arrivals.
+spaPassSound=function(){};
+tireSkidSound=function(c){updateRacePassAudio(c);emitRaceSkid(c)};
+const beforeUniversalStockSkid=startStockIncident,beforeUniversalRallySkid=startRallyIncident,beforeUniversalSpaSkid=startSpaIncident;
+startStockIncident=function(c){beforeUniversalStockSkid(c);emitRaceSkid(c,true)};
+startRallyIncident=function(c){beforeUniversalRallySkid(c);emitRaceSkid(c,true)};
+startSpaIncident=function(c){beforeUniversalSpaSkid(c);emitRaceSkid(c,true)};
+
+function monzaHiddenPedestrian(p){return activeMap===7&&p.y>monzaCenter(p.x)+135&&(p.z||0)<80}
+const beforeBankPedestrianSun=castPersonSunShadow,beforeBankPedestrianNight=drawNightGroundLights;
+castPersonSunShadow=function(p){if(!monzaHiddenPedestrian(p))return beforeBankPedestrianSun(p)};
+drawNightGroundLights=function(scene){return beforeBankPedestrianNight(activeMap===7?{...scene,people:scene.people.filter(p=>!monzaHiddenPedestrian(p)),riders:scene.riders.filter(p=>!monzaHiddenPedestrian(p))}:scene)};
+const beforeCompactTyreShadow=drawLooseWheel;
+drawLooseWheel=function(w){
+ if(!shadowPass||activeMap!==7)return beforeCompactTyreShadow(w);
+ const floor=monzaHeight(w.x,w.y),gap=Math.max(0,w.z-looseWheelSupport(w)-floor),co=Math.cos(w.heading||0),si=Math.sin(w.heading||0),flat=Math.abs(Math.sin(w.lean||0)),length=w.r*.88,width=w.width*.5+(w.r-w.width*.5)*flat;
+ if(gap>60)return;
+ const points=Array.from({length:12},(_,i)=>{const a=i*TAU/12,u=Math.cos(a)*length,v=Math.sin(a)*width,x=w.x+co*u-si*v,y=w.y+si*u+co*v;return project(x,y,monzaHeight(x,y)+.35)});
+ if(replayView&&points.some(p=>p.depth<35))return;
+ ctx.save();ctx.globalAlpha*=.38*(1-gap/60);ctx.fillStyle='#1c2b2c';ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.restore();
+};
+// Stacked tyres also need individual contact patches, not a solid wall shadow.
+const beforeMonzaTyreWallSun=castScenerySunShadow,beforeMonzaTyreWallPoints=pointLightSceneryCasters;
+pointLightSceneryCasters=function(s){return activeMap===7&&s.category==='stockTireWall'?[]:beforeMonzaTyreWallPoints(s)};
+castScenerySunShadow=function(s){
+ if(activeMap!==7||s.category!=='stockTireWall')return beforeMonzaTyreWallSun(s);
+ if(s.destroyed)return;
+ const gone=replayView?(replayFrames[replayIndex]?.stockTires?.[s.stockWallIndex]??0):s.stockMask;
+ ctx.save();ctx.globalAlpha*=.38;ctx.fillStyle='#1c2b2c';
+ for(let i=0;i<s.stacks.length;i++){if(gone&(1<<i))continue;const t=s.stacks[i],points=Array.from({length:12},(_,j)=>{const a=j*TAU/12,x=t.x+Math.cos(a)*9.4,y=t.y+Math.sin(a)*9.4;return project(x,y,monzaHeight(x,y)+.35)});if(replayView&&points.some(p=>p.depth<35))continue;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}
+ ctx.restore();
+};
 
 newMatch();
 
