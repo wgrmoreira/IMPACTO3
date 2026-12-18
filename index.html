@@ -14356,6 +14356,120 @@ function drawRainfall(){
 const beforeRainAtmosphere=drawCinematicAtmosphere;
 drawCinematicAtmosphere=function(){beforeRainAtmosphere();if(rainRace())drawRainfall()};
 
+// Studio material pass: baked detail and bounded caches; simulation stays intact.
+const studioGrades=new Map();
+function studioColor(color){
+ if(typeof color!=='string')return color;if(studioGrades.has(color))return studioGrades.get(color);const rgb=finishRGB(color),a=rgb[3],l=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;let channels=rgb.slice(0,3).map(v=>l+(v-l)*1.16);
+ if(channels[1]>channels[0]*1.025&&channels[1]>channels[2]*1.1){channels[0]*=.91;channels[1]*=1.045;channels[2]*=.98}
+ else if(Math.max(...channels)-Math.min(...channels)<20&&l>35&&l<170){channels[0]*=1.018;channels[1]*=.99;channels[2]*=1.055}
+ const contrast=l<96?.96:l>184?1.018:1;const result='rgba('+channels.map(v=>Math.round(clamp(v*contrast,0,255))).join(',')+','+a+')';if(studioGrades.size>12000)studioGrades.clear();studioGrades.set(color,result);return result;
+}
+const beforeStudioSunColor=sunlitColor;
+sunlitColor=function(...args){return studioColor(beforeStudioSunColor(...args))};
+
+// Crown atlases replace hundreds of per-frame leaf ellipses with one image.
+const studioLeafAtlases=new Map();
+function studioLeafAtlas(lit,variant){
+ const rgb=finishRGB(lit),tone=rgb.slice(0,3).map(v=>Math.round(v/16)*16),key=tone.join(',')+'|'+variant;if(studioLeafAtlases.has(key))return studioLeafAtlases.get(key);
+ const image=document.createElement('canvas');image.width=144;image.height=128;const c=image.getContext('2d'),base='rgb('+tone.join(',')+')',cx=72,cy=64,r=59;
+ c.beginPath();for(let i=0;i<48;i++){const a=i*TAU/48,k=.93+seeded(i,variant+4100)*.13,x=cx+Math.cos(a)*r*k,y=cy+Math.sin(a)*r*.79*k;i?c.lineTo(x,y):c.moveTo(x,y)}c.closePath();c.clip();
+ const light=c.createRadialGradient(49,38,4,78,76,76);light.addColorStop(0,finishTone(base,1.30));light.addColorStop(.55,base);light.addColorStop(1,finishTone(base,.49));c.fillStyle=light;c.fillRect(0,0,144,128);
+ const colors=Array.from({length:14},(_,i)=>finishTone(base,.49+i*.062));
+ for(let i=0;i<460;i++){const a=seeded(i,variant+4101)*TAU,d=Math.sqrt(seeded(i,variant+4102))*r*1.07,x=Math.cos(a)*d,y=Math.sin(a)*d*.79,size=.65+seeded(i,4103)*2.05,level=clamp(Math.floor(7-y/r*4-x/r*1.6+(seeded(i,4104)-.5)*5),0,13);c.fillStyle=colors[level];c.beginPath();c.ellipse(cx+x,cy+y,size*1.25,size*.68,a,0,TAU);c.fill()}
+ if(studioLeafAtlases.size>=128)studioLeafAtlases.delete(studioLeafAtlases.keys().next().value);studioLeafAtlases.set(key,image);return image;
+}
+const beforeStudioFoliage=drawDetailedFoliage;
+drawDetailedFoliage=function(x,y,z,r,color,seed=0){
+ if(shadowPass)return beforeStudioFoliage(x,y,z,r,color,seed);const p=project(x,y,z);if(replayView&&p.depth<35)return;const radius=r*scale;if(radius<.4)return;const lit=sunlitColor(color,0,0,1,x,y,z),variant=Math.abs(Math.floor(seed))%4;ctx.drawImage(studioLeafAtlas(lit,variant),p.x-radius*1.22,p.y-radius*1.085,radius*2.44,radius*2.17);
+};
+const beforeStudioDistantTree=drawClassicDistantTree;
+drawClassicDistantTree=function(s){
+ if(s.rallyVariation!==0)return beforeStudioDistantTree(s);const g=s.ground||0,r=s.r||s.crownRadius||26,h=s.h;line([s.x,s.y,g],[s.x,s.y,g+h*.72],'#665c45',3.8);
+ drawDetailedFoliage(s.x-r*.45,s.y+2,g+h*.70,r*.78,shade(s.forestTone,.92),s.x+citySeed);drawDetailedFoliage(s.x+r*.43,s.y-3,g+h*.79,r*.85,s.forestTone,s.y+citySeed);drawDetailedFoliage(s.x,s.y,g+h*.95,r,shade(s.forestTone,1.08),s.x+s.y);
+};
+const beforeStudioRallyCanopy=drawRally2DistantTree;
+drawRally2DistantTree=function(s){return s.rallyVariation===0?drawClassicDistantTree(s):beforeStudioRallyCanopy(s)};
+const studioPines=new WeakMap(),beforeStudioPineMesh=completePineMesh;
+completePineMesh=function(s,distant){
+ let states=studioPines.get(s);if(!states){states={};studioPines.set(s,states)}const key=distant?'far':'near';if(states[key])return states[key];const original=beforeStudioPineMesh(s,distant),vertices=new Map(),h=s.h||110,r=s.r||s.crownRadius||25;
+ states[key]=original.map((face,index)=>({...face,points:face.points.map(p=>{const key=p.join(',');if(vertices.has(key))return vertices.get(key);const dx=p[0]-s.x,dy=p[1]-s.y,d=Math.hypot(dx,dy),id=Math.round(p[2]*7+Math.atan2(dy,dx)*29),jitter=.91+seeded(id,s.x+s.y+4200)*.18,q=d<.01?[p[0]+Math.sin(p[2])*.035*r,p[1]+Math.cos(p[2])*.035*r,p[2]]:[s.x+dx*jitter,s.y+dy*jitter,p[2]+(seeded(id,4201)-.5)*h*.024];vertices.set(key,q);return q}),color:shade(face.color,.94+seeded(index,s.x+4202)*.14)}));return states[key];
+};
+const studioFirAtlases=new Map(),beforeStudioPineDraw=drawCompletePine;
+function studioFirAtlas(lit,variant){
+ const rgb=finishRGB(lit).slice(0,3).map(v=>Math.round(v/16)*16),key=rgb.join(',')+'|'+variant;if(studioFirAtlases.has(key))return studioFirAtlases.get(key);const image=document.createElement('canvas');image.width=128;image.height=224;const c=image.getContext('2d'),base='rgb('+rgb.join(',')+')';
+ c.fillStyle='#66513c';c.fillRect(62,105,5,117);c.fillStyle='#967857';c.fillRect(62,110,1.3,112);
+ const colors=Array.from({length:16},(_,i)=>finishTone(base,.39+i*.065));
+ for(let layer=0;layer<7;layer++){
+  const z=172-layer*22,r=53-layer*6.8,tip=Math.max(4,z-57),shade=c.createLinearGradient(64-r,z,64+r,z);shade.addColorStop(0,finishTone(base,1.15));shade.addColorStop(.45,base);shade.addColorStop(1,finishTone(base,.55));c.fillStyle=shade;c.beginPath();c.moveTo(64,tip);for(let j=0;j<9;j++){const t=j/8,x=64+r*t,y=tip+(z-tip)*t+(j%2?6:-2);c.lineTo(x,y)}for(let j=8;j>=0;j--){const t=j/8;c.lineTo(64-r*t,tip+(z-tip)*t+(j%2?5:-1))}c.closePath();c.fill();
+  for(let j=0;j<105;j++){const t=Math.sqrt(seeded(j+layer*117,variant+4500)),x=(seeded(j,layer+4501)*2-1)*r*t,y=tip+(z-tip)*t,size=.6+seeded(j,4502)*1.5,tone=clamp(Math.floor(9-x/r*3+(seeded(j,4503)-.5)*5-(t>.85?2:0)),0,15);c.strokeStyle=colors[tone];c.lineWidth=size;c.beginPath();c.moveTo(64+x,y);c.lineTo(64+x+(x>0?2:-2),y+2+size);c.stroke()}
+ }
+ if(studioFirAtlases.size>=64)studioFirAtlases.delete(studioFirAtlases.keys().next().value);studioFirAtlases.set(key,image);return image;
+}
+drawCompletePine=function(s,distant,ground){
+ if(shadowPass||sceneryGeometryCapture||!replayView&&!mobileGameplayViewport()&&!distant)return beforeStudioPineDraw(s,distant,ground);
+ const g=ground||0,h=s.h||110,r=s.r||s.crownRadius||25,bottom=project(s.x,s.y,g),top=project(s.x,s.y,g+h),middle=project(s.x,s.y,g+h*.55);if(replayView&&(middle.depth<35||bottom.depth<35||top.depth<35))return;const px=project(s.x+r,s.y,g+h*.55),py=project(s.x,s.y+r,g+h*.55),k=replayView?replayFocalLength()/middle.depth:Math.hypot(px.x-middle.x,py.x-middle.x)/r||scale,width=r*k*2.6,height=Math.max(2,Math.hypot(top.x-bottom.x,top.y-bottom.y)),lit=sunlitColor(s.forestTone||'#4b684d',-.35,-.2,.91,s.x,s.y,g+h*.6);
+ ctx.save();ctx.translate(bottom.x,bottom.y);ctx.rotate(Math.atan2(top.y-bottom.y,top.x-bottom.x)+Math.PI/2);ctx.drawImage(studioFirAtlas(lit,Math.abs(Math.floor(s.x+s.y))%4),-width*.5,-height,width,height);ctx.restore();
+};
+
+// Clear-coat edges and glazing are part of the cached mesh, including door tags.
+const beforeStudioVehicleMesh=raceMesh,beforeStudioRaceSupport=raceSupport,studioCarMeshes=new WeakMap(),studioPhoneMeshes=new WeakMap();let studioSupportPass=false;
+raceSupport=function(c){const previous=studioSupportPass;studioSupportPass=true;try{return beforeStudioRaceSupport(c)}finally{studioSupportPass=previous}};
+function studioMeshFace(face,points,color){const a=points[0],b=points[1],c=points[2],u=b.map((v,i)=>v-a[i]),v=c.map((n,i)=>n-a[i]);return {...face,points,color,studioDecorative:true,normal:[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],center:points.reduce((sum,p)=>sum.map((v,i)=>v+p[i]/points.length),[0,0,0])}}
+raceMesh=function(c){
+ const mesh=beforeStudioVehicleMesh(c);if(studioSupportPass||shadowPass)return mesh;
+ if(mobileGameplayViewport()){
+  const base=rainBase(),k=replayView?replayFocalLength()/Math.max(35,securityDepth(c.x,c.y,c.z)):[3,8,10,14,15].includes(base)?spaCamera.focal/Math.max(35,spaDepth(c.x,c.y,c.z)):[2,5,9,11,12,13].includes(base)?rallyLiveCamera.focal/Math.max(35,rallyCameraDepth(c.x,c.y,c.z)):scale;
+  if(c.l*k<42){let low=studioPhoneMeshes.get(mesh);if(!low){low=mesh.map(f=>{if(!f.wheel||typeof f.color!=='string'||Math.max(...finishRGB(f.color).slice(0,3))>=86)return f;return {...f,color:finishTone(f.color,.74)}});studioPhoneMeshes.set(mesh,low)}return low}
+ }
+ if(studioCarMeshes.has(mesh))return studioCarMeshes.get(mesh);const result=[];let highlights=0,glassHighlights=0,beveled=false;
+ for(const f of mesh){let face=f;
+  if(f.wheel&&typeof f.color==='string'){const rgb=finishRGB(f.color);if(Math.max(...rgb.slice(0,3))<86)face={...f,color:finishTone(f.color,.74)}}
+  const colorRGB=typeof f.color==='string'&&!['paint','sidePaint'].includes(f.color)?finishRGB(f.color):null,painted=['paint','sidePaint'].includes(f.color)||colorRGB&&colorRGB[3]>.99&&Math.max(...colorRGB.slice(0,3))-Math.min(...colorRGB.slice(0,3))>28&&f.center[2]>6;
+  if(!beveled&&painted&&!f.wheel&&f.points.length===4&&f.normal&&f.normal[2]>.99*Math.hypot(...f.normal)&&f.center[2]>12&&f.center[2]<51&&Math.max(...f.points.map(p=>p[0]))-Math.min(...f.points.map(p=>p[0]))>12){const inner=f.points.map(p=>p.map((v,i)=>i===2?v+.18:f.center[i]+(v-f.center[i])*.92));result.push(studioMeshFace(face,inner,face.color));for(let i=0;i<4;i++){const j=(i+1)%4;result.push(studioMeshFace(face,[f.points[i],f.points[j],inner[j],inner[i]],face.color))}beveled=true}else result.push(face);
+  if(f.points.length<4||!f.normal||f.wheel)continue;
+  if((f.persistentSideGlass||['#426979','#294a59','#688791'].includes(f.color))&&f.normal[1]*(f.center[1]||1)>0&&glassHighlights<2){const a=f.points[0],b=f.points[1],d=f.points.at(-1),points=[a,b,b.map((v,i)=>v+(d[i]-a[i])*.09),a.map((v,i)=>v+(d[i]-a[i])*.09)].map(p=>p.map((v,i)=>v+f.normal[i]/Math.max(1,Math.hypot(...f.normal))*.035));result.push(studioMeshFace(f,points,'#d6edfa50'));glassHighlights++}
+  if(highlights>=6||!painted||f.normal[2]<Math.hypot(...f.normal)*.18)continue;
+  const a=f.points[0],b=f.points[1],center=f.center;if(Math.hypot(...b.map((v,i)=>v-a[i]))<9)continue;const n=f.normal.map(v=>v/Math.max(1,Math.hypot(...f.normal))*.04),points=[a,b,b.map((v,i)=>v+(center[i]-v)*.065),a.map((v,i)=>v+(center[i]-v)*.065)].map(p=>p.map((v,i)=>v+n[i]));result.push(studioMeshFace(f,points,'#fff0cb37'));highlights++;
+ }
+ studioCarMeshes.set(mesh,result);return result;
+};
+
+// Fine grass is baked into existing static ground caches, not drawn as blades.
+let studioGroundPass=false;const studioGrassTiles=new Map(),studioGrassPatterns=new WeakMap();
+function studioGrassPattern(lit){
+ const rgb=finishRGB(lit),tone=rgb.slice(0,3).map(v=>Math.round(v/20)*20),key=tone.join(',');let image=studioGrassTiles.get(key);
+ if(!image){image=document.createElement('canvas');image.width=image.height=64;const c=image.getContext('2d'),data=c.createImageData(64,64);for(let i=0;i<4096;i++){const noise=(seeded(i,4300)-.5)*11+Math.sin((i%64)/13+Math.floor(i/64)/17)*2;for(let k=0;k<3;k++)data.data[i*4+k]=clamp(tone[k]+noise,0,255);data.data[i*4+3]=255}c.putImageData(data,0,0);if(studioGrassTiles.size>=48)studioGrassTiles.clear();studioGrassTiles.set(key,image)}
+ let patterns=studioGrassPatterns.get(ctx);if(!patterns){patterns=new Map();studioGrassPatterns.set(ctx,patterns)}if(!patterns.has(key))patterns.set(key,ctx.createPattern(image,'repeat'));return patterns.get(key);
+}
+const beforeStudioMaterial=materialFinish;
+materialFinish=function(points,lit,base){
+ if(studioGroundPass&&!replayView&&!shadowPass&&!rainRace()&&!winterRace()&&typeof base==='string'&&typeof lit==='string'){const rgb=finishRGB(base);if(rgb[1]>rgb[0]*1.025&&rgb[1]>rgb[2]*1.10&&Math.max(...points.map(p=>p[2]||0))-Math.min(...points.map(p=>p[2]||0))<4)return studioGrassPattern(lit)}
+ return beforeStudioMaterial(points,lit,base);
+};
+
+// Multiscale aggregate: one atlas for every paved/gravel surface, no tyre marks.
+let studioRoadTile=null,studioRoadOverlay=null,studioRoadOverlayKey='';
+function studioAggregateAtlas(){
+ if(studioRoadTile)return studioRoadTile;const image=document.createElement('canvas');image.width=384;image.height=256;const c=image.getContext('2d'),data=c.createImageData(384,256);for(let i=0;i<384*256;i++){const fine=(seeded(i,4400)-.5)*35,broad=Math.sin((i%384)/31)*Math.sin(Math.floor(i/384)/23)*3,stone=seeded(i,4401)>.985?20:0,tone=128+fine+broad+stone;data.data[i*4]=tone+1;data.data[i*4+1]=tone;data.data[i*4+2]=tone+3;data.data[i*4+3]=255}c.putImageData(data,0,0);return studioRoadTile=image;
+}
+function studioRoadPoint(x,off){const base=rainBase(),rally=[2,5,9,11,12,13].includes(base);if([6,7].includes(base))return monzaPoint(x,off,.83);const y=rally?rallyRoadY(x)+off:base===1?stockCenter(x)+off:[10,14,15].includes(base)?off:spaY(x)+off;return[x,y,trackReceiverHeight(x,y)+.83]}
+function drawStudioMappedRoad(){
+ const image=studioAggregateAtlas(),route=variedTrafficRoute(),base=rainBase(),half=[6,7].includes(base)?124:base===1?stockTrack.edge-2:[2,5,9,11,12,13].includes(base)?rallyRoute.width-3:[10,14,15].includes(base)?79:spaRoute.half-3,step=replayView?180:128,tw=image.width,th=image.height;
+ const triangle=(a,b,c,second)=>{if(Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))<.3)return;ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();ctx.clip();if(!second)ctx.transform((b.x-a.x)/tw,(b.y-a.y)/tw,(c.x-a.x)/th,(c.y-a.y)/th,a.x,a.y);else ctx.transform((b.x-c.x)/tw,(b.y-c.y)/tw,(b.x-a.x)/th,(b.y-a.y)/th,a.x+c.x-b.x,a.y+c.y-b.y);ctx.drawImage(image,0,0);ctx.restore()};
+ for(let x=route.start;x<route.end;x+=step){const b=Math.min(route.end,x+step),p=[studioRoadPoint(x,-half),studioRoadPoint(b,-half),studioRoadPoint(b,half),studioRoadPoint(x,half)].map(p=>project(...p));if(replayView&&p.some(v=>v.depth<35)||p.every(v=>v.x<0)||p.every(v=>v.x>W)||p.every(v=>v.y<0)||p.every(v=>v.y>H))continue;const paint=()=>{triangle(p[0],p[1],p[3],false);triangle(p[1],p[2],p[3],true)};if(rally3Race()){if(replayView)withRally3DepthMask(securityDepth((x+b)/2,0,rally3RoadHeight((x+b)/2)+.83),paint);else withRally3Bank(x,paint)}else paint()}
+}
+const beforeStudioSpaTexture=drawSpaAsphaltTexture;
+drawSpaAsphaltTexture=function(){ctx.save();ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=rainRace()?.16:.33;drawStudioMappedRoad();ctx.restore()};
+function drawStudioRoadOverlay(){
+ if([3,8,10].includes(rainBase())||rainRace())return;if(replayView){if(mobileGameplayViewport())return;ctx.save();ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=winterRace()?.10:[6,7].includes(rainBase())?.13:.24;drawStudioMappedRoad();ctx.restore();return}
+ const key=[citySerial,activeMap,W,H,DPR,scale,ox,oy].join('|');if(studioRoadOverlayKey!==key){if(!studioRoadOverlay)studioRoadOverlay=document.createElement('canvas');studioRoadOverlay.width=Math.ceil(W*DPR);studioRoadOverlay.height=Math.ceil(H*DPR);const old=ctx;ctx=studioRoadOverlay.getContext('2d');ctx.setTransform(DPR,0,0,DPR,0,0);try{drawStudioMappedRoad()}finally{ctx=old}studioRoadOverlayKey=key}
+ ctx.save();ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=winterRace()?.10:[6,7].includes(rainBase())?.13:.24;ctx.drawImage(studioRoadOverlay,0,0,W,H);ctx.restore();
+}
+const beforeStudioGround=drawGround;
+drawGround=function(){const previous=studioGroundPass;studioGroundPass=true;try{beforeStudioGround()}finally{studioGroundPass=previous}drawStudioRoadOverlay()};
+const beforeStudioCity=generateMatchCity;
+generateMatchCity=function(){beforeStudioCity();studioAggregateAtlas();studioRoadOverlayKey=''};
+
 newMatch();
 
 installViewportGuards();
