@@ -14788,6 +14788,8 @@ const beforeWarmedPresentationRound=initializeMapRound;
 initializeMapRound=function(){beforeWarmedPresentationRound();if(rainRace()){rainSpraySprite();if(mobileGameplayViewport()){prepareWetDofPool();for(const c of cars)if(c.raceClass){raceMesh(c);raceSupport(c);replayWheelMesh(beforeReplayMesh(c))}}}if(SUN.night){realisticBeamAtlas();for(const color of ['#e9f4ff','#ff3b27','#ffe4a0','#fff1bf'])replayGlowSprite(color)}};
 
 // Round refinement: steady traffic, roadside lighting and a timed introduction.
+// Only Spa and Bahrain (including their rain variants) may draw F Truck races.
+for(const [id,choices] of Object.entries(fTruckChoices))if(![3,8,16,19].includes(Number(id)))fTruckChoices[id]=choices.filter(type=>type!=='ftruck');
 for(const id of [5,11,23,24,25])for(const type of Object.keys(raceSectionKmh[id]||{}))raceSectionKmh[id][type]*=1.1;
 trafficInterval=function(){const gamma=-(Math.log(Math.max(.0001,trafficRandom()))+Math.log(Math.max(.0001,trafficRandom()))+Math.log(Math.max(.0001,trafficRandom())))/3;return clamp(.58*(.55+gamma*.55)*(trafficRandom()<.045?.55:1),.22,1.55)};
 scatterInitialRaceTraffic=function(){
