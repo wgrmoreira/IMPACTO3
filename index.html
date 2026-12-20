@@ -14886,7 +14886,7 @@ const accentedScenery=drawScenery,accentedReplayScenery=drawReplayScenery;
 drawScenery=function(s){accentedScenery(s);roadsideNightAccents(s)};
 drawReplayScenery=function(s){accentedReplayScenery(s);roadsideNightAccents(s)};
 const accentedVehicle=drawVehicleNightLights;
-drawVehicleNightLights=function(c,...a){accentedVehicle(c,...a);if(SUN.night&&/ambulance/i.test(c.kind||'')){const phase=Math.floor(worldTime*7)%2;glowAt(c.x,c.y,(c.z||0)+(c.h||35)+2,18,phase?'#ff4545':'#559dff',.85)}};
+drawVehicleNightLights=function(c,...a){accentedVehicle(c,...a);if(SUN.night&&/ambulance/i.test(c.kind||'')){const phase=Math.floor(worldTime*7)%2;glowAt(c.x,c.y,(c.z||0)+(c.h||35)+2,18,phase?'#ff4545':'#ffca45',.85)}};
 const flashFan=drawToyPerson;
 drawToyPerson=function(p){flashFan(p);if(!SUN.night||shadowPass||p.fallen)return;const seed=Math.abs(Math.floor(p.x*13+p.y*7)),phase=(worldTime+seed*.017)%7.3;if(seed%9===0&&phase<.095)glowAt(p.x,p.y,(p.z||0)+17*(p.toyScale||1),12,'#f7faff',.8)};
 drawRallyFan=drawToyPerson;drawOriginsSeatedFan=drawToyPerson;
@@ -14897,6 +14897,26 @@ setLightingPreset=function(name){realisticStageLighting(name);const day=name==='
 
 // Contact shadows must participate in the live render pass, not only probes.
 compactNightCarShadow=false;
+
+
+
+const completeLampList=activeNightLamps;let completeLampSerial=-1,completeLampRegistry=[],completeLampFrame=null,completeLiveLamps=[];
+activeNightLamps=function(){if(completeLampSerial!==citySerial){completeLampSerial=citySerial;completeLampFrame=null;completeLampRegistry=scenery.filter(s=>s.roadLamp||s.originsLamp||s.forestLamp||/lamp|floodlight/i.test(s.category||''))}const stamp=worldTime+'|'+replayView+'|'+replayIndex;if(completeLampFrame!==stamp){completeLampFrame=stamp;completeLiveLamps=completeLampRegistry.filter(s=>!s.destroyed)}return completeLiveLamps};
+const localLampContribution=nightLampContribution;
+nightLampContribution=function(x,y,z,nx,ny,nz){if(!SUN.night||!Number.isFinite(x+y+z))return 0;let light=0;for(const s of activeNightLamps()){const lx=s.lightX??s.x,ly=s.lightY??s.y,lz=s.lightZ??((s.ground||0)+(s.category==='stockFloodlight'?108:122)),dx=lx-x,dy=ly-y,dz=lz-z,range=Math.hypot(dx,dy);if(range>240)continue;const facing=Math.max(.18,(dx*nx+dy*ny+dz*nz)/Math.max(1,Math.hypot(dx,dy,dz)));light+=Math.pow(Math.max(0,1-range/240),1.6)*facing*.65}return Math.min(.85,light)};
+const steadyLampAccents=roadsideNightAccents;
+roadsideNightAccents=function(s){steadyLampAccents(s);if(!SUN.night||shadowPass||s.destroyed)return;if(s.roadLamp||s.originsLamp||s.forestLamp||/lamp|floodlight/i.test(s.category||'')){const z=s.lightZ??((s.ground||0)+(s.category==='stockFloodlight'?108:122));glowAt(s.lightX??s.x,s.lightY??s.y,z,17,'#ffe9b9',.7)}};
+const litCurveGround=drawGround;
+drawGround=function(){litCurveGround();if(!SUN.night||![14,15,21,22,23,24,25].includes(activeMap)||shadowPass)return;ctx.save();ctx.globalCompositeOperation='screen';for(const s of activeNightLamps()){if(!s.roadLamp)continue;const x=s.x,y=clamp(s.lightY,-85,85),at=(u,v)=>project(x+u,clamp(y+v,-108,108),(rally3Race()?rally3LocalHeight(x+u,clamp(y+v,-108,108)):0)+.7),p=at(0,0),a=at(130,0),b=at(0,65);ctx.save();ctx.transform(a.x-p.x,a.y-p.y,b.x-p.x,b.y-p.y,p.x,p.y);const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,[14,15,21,22].includes(activeMap)?'#ffe8b280':'#ffe8b24d');g.addColorStop(.5,[14,15,21,22].includes(activeMap)?'#ffe8b245':'#ffe8b224');g.addColorStop(1,'#ffe8b200');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()}ctx.restore()};
+
+const strongerRoadLight=roadsideNightAccents;roadsideNightAccents=function(s){strongerRoadLight(s);if(SUN.night&&!shadowPass&&!s.destroyed&&s.roadLamp&&[14,15,21,22].includes(activeMap))glowAt(s.lightX,s.lightY,s.lightZ,23,'#ffe9b9',.65)};
+
+// Stock Car 2 has fixed live/replay cameras: reuse static prop rasters.
+const stock2StaticLive=drawScenery,stock2StaticReplay=drawReplayScenery;
+function stock2StaticProp(s){return s.rallyTree||s.category==='tree'||['stock2Camper','stock2Tent','stock2Bales'].includes(s.category)}
+function stock2CachedProp(s,draw){if(!stock2Race()||shadowPass||s.destroyed||!stock2StaticProp(s))return draw(s);const eye=replayView?SECURITY_POLE:spaCamera,key=['camp-static',citySerial,scenery.indexOf(s),replayView,W,H,DPR,SUN.key,eye.x,eye.y,eye.z].join('|');return drawCCTVCached(key,sceneryRenderBounds(s),()=>draw(s))}
+drawScenery=function(s){return stock2CachedProp(s,stock2StaticLive)};
+drawReplayScenery=function(s){return stock2CachedProp(s,stock2StaticReplay)};
 
 newMatch();
 
