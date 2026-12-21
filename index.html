@@ -6205,8 +6205,8 @@ function frame(t){
   if((state==="between"&&replayActive&&(activeMap===5||activeMap===11))||(state==="result"&&newsReplayArchive[newsReplayChoice]?.(environment.activeMap===5||environment.activeMap===11))){update(Math.min(.5,Math.max(0,elapsedFrame)));render();requestAnimationFrame(frame);return}
   if((((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))||(activeMap===5||activeMap===11))||(((activeMap===3||activeMap===16)||((activeMap===10||activeMap===20||activeMap===21||activeMap===22||activeMap===23||activeMap===24||activeMap===25)||activeMap===14||activeMap===15))||(activeMap===8||activeMap===19))){
     advanceRallyFrame(elapsedFrame);
-    if(!document.hidden&&t>=rallyNextPaint){const interval=1000/(W<1000?30:36);rallyNextPaint=t-rallyNextPaint<interval?rallyNextPaint+interval:t+interval;render()}
-  }else{const dt=Math.min(elapsedFrame,.04),steps=Math.max(1,Math.ceil(dt/.008));for(let i=0;i<steps;i++)update(dt/steps);render()}
+    if(!document.hidden&&t>=rallyNextPaint){const interval=GAMEPLAY_MS;rallyNextPaint=t-rallyNextPaint<interval?rallyNextPaint+interval:t+interval;render()}
+  }else{const dt=Math.min(elapsedFrame,.04),steps=Math.max(1,Math.ceil(dt/.008));for(let i=0;i<steps;i++)update(dt/steps);if(!document.hidden&&t>=rallyNextPaint){rallyNextPaint=t-rallyNextPaint<GAMEPLAY_MS?rallyNextPaint+GAMEPLAY_MS:t+GAMEPLAY_MS;render()}}
   requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange',()=>{prev=performance.now()});
@@ -9010,9 +9010,9 @@ function buildSpaStage(){
     const s={x,y,w,d:55,h:48,ground,side,offset,category:'spaBarrier',indestructible:true,colliders:[]};
     addMapScenery(s,rect(x,Math.min(...ys)-3,w,Math.abs(ys[1]-ys[0])+6),drawSpaBarrier);
   }
-  for(const side of [-1,1])for(let row=0;row<3;row++)for(let i=0;i<19;i++){
+  for(const side of [-1,1])for(let row=3;row<4;row++)for(let i=0;i<19;i++){
     const seed=i+row*24+(side+1)*77,x=-1070+i*116+(seeded(seed,citySeed)-.5)*43;
-    const y=side*(445+row*65)+(seeded(seed+13,citySeed)-.5)*37;
+    const y=side*(445+row*55)+(seeded(seed+13,citySeed)-.5)*24;
     if(x>975||Math.abs(y)>617||side<0&&x>-140&&x<736)continue;
     const h=82+seeded(seed,citySeed+34)*56,r=22+seeded(seed,87)*17,ground=spaHeight(x,y);
     const s={x,y,h,r,ground,crownRadius:r,forestTone:['#3f6148','#5f7548','#46654f','#74804f'][seed%4],rallyVariation:seed%4,rallyTree:true,
@@ -11385,7 +11385,7 @@ function spaGroundArt(){
   drawSpaAsphaltTexture();
   if(SUN.night)drawSpaFloodlightPools();
   drawSpaAmbience();
-  for(const s of scenery)if(s.spaBackdrop){
+  for(const s of scenery)if(s.spaBackdrop&&!(replayView&&(activeMap===3||activeMap===16)&&spaReplayTreeOverRoad(s))){
     if(replayView){const b=projectedRenderBounds(sceneryRenderBounds(s));if(b.right<0||b.left>W||b.bottom<0||b.top>H)continue;if(securityDepth(s.x,s.y,s.ground+s.h*.5)<35)continue;if(Math.hypot(s.x-SECURITY_POLE.x,s.y-SECURITY_POLE.y)>400){drawOriginsDistantTree(s);continue}}
     s.f();
   }
@@ -12613,7 +12613,7 @@ const beforeCompleteMobileRender=render;
 render=function(){return presentCompleteMobileFrame(beforeCompleteMobileRender)};
 const beforeCompleteMobileReplay=renderSecurityReplay;
 renderSecurityReplay=function(){return presentCompleteMobileFrame(beforeCompleteMobileReplay)};
-// Live mobile rendering has its own 30 Hz budget. Replay scheduling stays 24 Hz.
+// Live and replay rendering both target 24 Hz; simulation keeps its own update cadence.
 function mobileGameplayViewport(){return W<1000||window.matchMedia('(pointer:coarse)').matches}
 let mobileCarOrigin=null,mobileFaceLights=new Map();
 let mobileLivePass=false,mobileCarPass=false,mobileQuality=1,mobileRenderAverage=0,mobileMeasuredFrames=0;
@@ -12667,7 +12667,7 @@ frame=function(t){
   if([2,3,5,8,9,12,10,11,13,14,15,16,19,20,21,22,23,24,25].includes(activeMap))advanceRallyFrame(elapsedFrame);
   else{const dt=Math.min(elapsedFrame,.04),steps=Math.max(1,Math.ceil(dt/.008));for(let i=0;i<steps;i++)update(dt/steps)}
   const epoch=[citySerial,W,H].join('|');if(epoch!==mobileFrameEpoch){mobileFrameEpoch=epoch;mobileNextPaint=-Infinity}
-  if(!document.hidden&&t+.001>=mobileNextPaint){mobileNextPaint=Number.isFinite(mobileNextPaint)?mobileNextPaint+Math.max(1,Math.floor((t-mobileNextPaint)/(1000/30))+1)*(1000/30):t+1000/30;render()}
+  if(!document.hidden&&t+.001>=mobileNextPaint){mobileNextPaint=Number.isFinite(mobileNextPaint)?mobileNextPaint+Math.max(1,Math.floor((t-mobileNextPaint)/(GAMEPLAY_MS))+1)*GAMEPLAY_MS:t+GAMEPLAY_MS;render()}
   requestAnimationFrame(frame);
 };
 
@@ -12812,9 +12812,8 @@ function raceContactResponse(a,b,n){
 function releaseSmallCrashParts(c,force,nx,ny){
   if(!c.raceClass||c.smallCrashPartsReleased||force<65)return;
   c.smallCrashPartsReleased=true;
-  const count=force>230?3:force>125?2:1;
+  const count=Math.min(3*(force>230?3:force>125?2:1),216-stockParts.filter(p=>p.smallCrashFragment).length);
   for(let i=0;i<count;i++){
-    if(stockParts.filter(p=>p.smallCrashFragment).length>=72)break;
     const [x,y,z]=carPoint(c,(Math.random()-.5)*c.l*.7,(Math.random()-.5)*c.w,8),spread=(Math.random()-.5)*55;
     stockParts.push({x,y,z,vx:c.vx*.55+nx*35-ny*spread,vy:c.vy*.55+ny*35+nx*spread,vz:25+Math.min(80,force*.18),l:3+Math.random()*4,w:2+Math.random()*3,h:2,mass:.04,angle:c.angle,yaw:spread*.15,tilt:0,tumble:4+Math.random()*7,color:i%2?'#333f42':c.color||'#8b9795',smallCrashFragment:true,born:worldTime,source:c.stockNumber});
   }
@@ -14788,6 +14787,7 @@ const beforeWarmedPresentationRound=initializeMapRound;
 initializeMapRound=function(){beforeWarmedPresentationRound();if(rainRace()){rainSpraySprite();if(mobileGameplayViewport()){prepareWetDofPool();for(const c of cars)if(c.raceClass){raceMesh(c);raceSupport(c);replayWheelMesh(beforeReplayMesh(c))}}}if(SUN.night){realisticBeamAtlas();for(const color of ['#e9f4ff','#ff3b27','#ffe4a0','#fff1bf'])replayGlowSprite(color)}};
 
 // Round refinement: steady traffic, roadside lighting and a timed introduction.
+const GAMEPLAY_FPS=24,GAMEPLAY_MS=1000/GAMEPLAY_FPS;
 // Only Spa and Bahrain (including their rain variants) may draw F Truck races.
 for(const [id,choices] of Object.entries(fTruckChoices))if(![3,8,16,19].includes(Number(id)))fTruckChoices[id]=choices.filter(type=>type!=='ftruck');
 for(const id of [5,11,23,24,25])for(const type of Object.keys(raceSectionKmh[id]||{}))raceSectionKmh[id][type]*=1.1;
@@ -14880,7 +14880,30 @@ const cappedRecording=startReplayRecording;
 startReplayRecording=function(...args){if(state==='running'&&player?.raceClass){const behind=cars.filter(c=>c!==player&&c.raceClass&&c.x<player.x).sort((a,b)=>b.x-a.x),keep=new Set(behind.slice(0,10));for(let i=cars.length-1;i>=0;i--){const c=cars[i];if(c!==player&&c.raceClass&&c.x<player.x&&!keep.has(c))cars.splice(i,1)}followerBudget=Math.max(0,10-keep.size);postCrashLimit=10}return cappedRecording(...args)};
 for(const name of ['stock','rally','spa']){const original=name==='stock'?spawnStockCar:name==='rally'?spawnRallyCar:spawnSpaCar;const wrapped=function(...a){if(state==='running'&&followerBudget<=0)return null;const c=original(...a);if(c&&state==='running')followerBudget--;return c};if(name==='stock')spawnStockCar=wrapped;else if(name==='rally')spawnRallyCar=wrapped;else spawnSpaCar=wrapped}
 const spreadTraffic=scatterInitialRaceTraffic;
-scatterInitialRaceTraffic=function(){spreadTraffic();const racers=cars.filter(c=>c.raceClass).sort((a,b)=>a.x-b.x),route=variedTrafficRoute(),start=route.start+65,end=route.end-110;for(let i=0;i<racers.length;i++){const c=racers[i],x=start+(end-start)*(i+.3+trafficRandom()*.4)/racers.length,lane=c.spaLane??c.rallyLane??c.stockLane??0;placeVariedTraffic(c,x,lane)}};
+scatterInitialRaceTraffic=function(){
+ spreadTraffic();
+ const racers=cars.filter(c=>c.raceClass&&!c.classicLateExtra),route=variedTrafficRoute(),start=route.start+65,end=route.end-110,span=end-start;
+ if(racers.length<2||span<=0)return;
+ // The crowded opening grids have fewer visible cars. New arrivals continue
+ // normally; only the population already present when the map opens changes.
+ const perspective=[3,16,8,19].includes(activeMap),limit=[1,6,7,17,18].includes(activeMap)?12:[2,12,3,16,8,19,9,13].includes(activeMap)?10:racers.length,count=Math.min(racers.length,limit);
+ const shuffled=[...racers];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(trafficRandom()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+ const keep=new Set(shuffled.slice(0,count));for(let i=cars.length-1;i>=0;i--)if(racers.includes(cars[i])&&!keep.has(cars[i]))cars.splice(i,1);
+ // A front-facing camera compresses the far end of a straight; use its
+ // projected length there, while curved and side views keep world spacing.
+ const samples=[],sampleCount=96;
+ if(perspective){for(let i=0;i<=sampleCount;i++){const x=start+span*i/sampleCount,y=spaY(x),p=project(x,y,trackReceiverHeight(x,y));samples.push({x,p,arc:0})}
+  let arc=0;for(let i=1;i<samples.length;i++){const a=samples[i-1].p,b=samples[i].p,step=Number.isFinite(a.x+a.y+b.x+b.y)?Math.min(220,Math.hypot(b.x-a.x,b.y-a.y)):0;arc+=step;samples[i].arc=arc}
+  const rawArc=samples.map(s=>s.arc),worldWeight=arc/span;for(let i=1;i<samples.length;i++)samples[i].arc=samples[i-1].arc+.76*(rawArc[i]-rawArc[i-1])+.24*(samples[i].x-samples[i-1].x)*worldWeight}
+ const placed=[],used=route.lanes.map(()=>0),total=perspective?samples.at(-1).arc:0;
+ for(let i=0;i<count;i++){
+  const c=shuffled[i],fraction=(i+.48+(trafficRandom()-.5)*.34)/count;let x=start+span*fraction;
+  if(perspective&&total>0){const target=total*fraction;let hi=1;while(hi<samples.length-1&&samples[hi].arc<target)hi++;const a=samples[hi-1],b=samples[hi];x=a.x+(b.x-a.x)*(target-a.arc)/Math.max(.0001,b.arc-a.arc)}
+  const lanes=trafficLaneOrder(route.lanes.length).sort((a,b)=>used[a]-used[b]),safe=lane=>placed.every(p=>p.lane!==lane||Math.abs(p.x-x)>(p.car.l+c.l)/2+30),lane=lanes.find(safe)??lanes[0];
+  placeVariedTraffic(c,x,lane);placed.push({car:c,x,lane});used[lane]++;
+ }
+ cars.filter(c=>c.classicLateExtra).forEach((c,i)=>placeVariedTraffic(c,Math.max(-1480,start-185-i*205-trafficRandom()*35),i%route.lanes.length));
+};
 const fullyLitCity=generateMatchCity;
 generateMatchCity=function(){fullyLitCity();if(scenery.some(s=>s.roadLamp||s.originsLamp||s.forestLamp||/lamp|light|flood/i.test(s.category||'')))return;const route=variedTrafficRoute();for(const f of [.25,.5,.75]){const x=route.start+(route.end-route.start)*f,y=circuitRoadY(x)-(route.half||route.width||120)-55;refinementLamp(x,y,trackReceiverHeight(x,y),false)}};
 function roadsideNightAccents(s){if(!SUN.night||shadowPass||s.destroyed)return;if(s.windTurbine){const p=windTurbinePoint(s,7,0,s.towerHeight);if((worldTime+s.phase)%1.4<.22)glowAt(...p,11,'#ff5544',.85)}if(/garage|pit|box|paddock/i.test(s.category||'')){const z=(s.ground||0)+Math.min(s.h||35,40);glowAt(s.x+(s.w||40)*.5,s.y,z,25,'#ffe4a0',.7)} }
@@ -14919,6 +14942,38 @@ function stock2StaticProp(s){return s.rallyTree||s.category==='tree'||['stock2Ca
 function stock2CachedProp(s,draw){if(!stock2Race()||shadowPass||s.destroyed||!stock2StaticProp(s))return draw(s);const eye=replayView?SECURITY_POLE:spaCamera,key=['camp-static',citySerial,scenery.indexOf(s),replayView,W,H,DPR,SUN.key,eye.x,eye.y,eye.z].join('|');return drawCCTVCached(key,sceneryRenderBounds(s),()=>draw(s))}
 drawScenery=function(s){return stock2CachedProp(s,stock2StaticLive)};
 drawReplayScenery=function(s){return stock2CachedProp(s,stock2StaticReplay)};
+
+// The Spa replay camera can put distant tree crowns in front of the road in
+// screen space. Cull only those trees; the circuit and remaining forest keep
+// their existing draw order and there is no full-frame clip or extra pass.
+let spaTreeRoadKey='',spaTreeRoadPath=null,spaTreeRoadHits=new WeakMap();
+function spaReplayRoadMask(){
+ const key=[citySerial,W,H,SECURITY_POLE.x,SECURITY_POLE.y,SECURITY_POLE.z,cameraForward.x,cameraForward.y,cameraForward.z].join('|');
+ if(key===spaTreeRoadKey)return;
+ spaTreeRoadKey=key;spaTreeRoadHits=new WeakMap();
+ const near=[],far=[],edge=spaRoute.half+58;
+ for(let x=spaRoute.start;x<spaRoute.end;x+=64){near.push(spaPoint(x,-edge,.8));far.push(spaPoint(x,edge,.8))}
+ near.push(spaPoint(spaRoute.end,-edge,.8));far.push(spaPoint(spaRoute.end,edge,.8));
+ const polygon=clipSecurityPolygon([...near,...far.reverse()]).map(p=>project(...p));
+ const path=new Path2D();polygon.forEach((p,i)=>i?path.lineTo(p.x,p.y):path.moveTo(p.x,p.y));path.closePath();spaTreeRoadPath=path;
+}
+function spaReplayTreeOverRoad(s){
+ if(!replayView||(activeMap!==3&&activeMap!==16))return false;
+ spaReplayRoadMask();if(spaTreeRoadHits.has(s))return spaTreeRoadHits.get(s);
+ const z=s.ground,h=s.h,r=s.r||s.crownRadius||25;
+ const center=project(s.x,s.y,z+h*.6);
+ if(center.x< -150||center.x>W+150||center.y< -150||center.y>H+150){spaTreeRoadHits.set(s,false);return false}
+ const samples=[[s.x,s.y,z+h*.35],[s.x,s.y,z+h*.8],
+   [s.x-r,s.y,z+h*.55],[s.x+r,s.y,z+h*.55],[s.x,s.y-r,z+h*.55],[s.x,s.y+r,z+h*.55]];
+ const hidden=samples.some(v=>{const p=project(...v);return p.depth>35&&ctx.isPointInPath(spaTreeRoadPath,p.x,p.y)});
+ spaTreeRoadHits.set(s,hidden);return hidden;
+}
+const beforeSpaTreeReplayObjects=collectSceneObjects;
+collectSceneObjects=function(scene){
+ if(!replayView||![3,16].includes(activeMap))return beforeSpaTreeReplayObjects(scene);
+ const trees=scenery.filter(s=>s.rallyTree&&!s.groundOnly&&spaReplayTreeOverRoad(s)),flags=trees.map(s=>s.groundOnly);
+ try{for(const s of trees)s.groundOnly=true;return beforeSpaTreeReplayObjects(scene)}finally{trees.forEach((s,i)=>s.groundOnly=flags[i])}
+};
 
 newMatch();
 
