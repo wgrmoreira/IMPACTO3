@@ -413,7 +413,7 @@ let sizedActiveMap;
 function resize(){const r=canvas.getBoundingClientRect();const nextW=Math.max(1,r.width),nextH=Math.max(1,r.height),nextDPR=Math.min(devicePixelRatio||1,2);if(sizedActiveMap===activeMap&&W===nextW&&H===nextH&&DPR===nextDPR&&canvas.width===Math.round(nextW*nextDPR)&&canvas.height===Math.round(nextH*nextDPR))return;sizedActiveMap=activeMap;W=nextW;H=nextH;DPR=nextDPR;canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);scale=H>W?Math.min(W/890,H/1200):H<360?Math.min(W/1650,H/590):Math.min(W/2050,H/1050);ox=W*.5;oy=H*(H>W?.51:.48);if((activeMap===1||((activeMap===6||activeMap===17)||(activeMap===7||activeMap===18)))){scale=Math.min(W/2170,H/1288);oy=H*.5}else if((((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))||(activeMap===5||activeMap===11)))fitRallyCamera();else if((((activeMap===3||activeMap===16)||((activeMap===10||activeMap===20||activeMap===21||activeMap===22||activeMap===23||activeMap===24||activeMap===25)||activeMap===14||activeMap===15))||(activeMap===8||activeMap===19)))fitSpaCamera();sceneryCache.clear();replayLastRender=-1;}
 new ResizeObserver(resize).observe(canvas);
 function project(x,y,z=0){if(replayView)return securityProject(x,y,z);if((((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))||(activeMap===5||activeMap===11)))return projectRallyLive(x,y,z);return{x:ox+(x-y)*.866*scale,y:oy+(x+y)*.5*scale-z*scale}}
-function poly(points,color,stroke){if(shadowPass){fillSunShadowPolygon(points);return}if(legacyShadowColors.has(color))return;const materialColor=color;color=litPolygonColor(points,color);if(replayView){points=clipSecurityPolygon(points);if(points.length<3)return}ctx.beginPath();points.forEach((p,i)=>{let q=project(p[0],p[1],p[2]||0);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();ctx.fillStyle=materialFinish(points,color,materialColor);ctx.fill();drawMaterialGrain(points,color);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}}
+function poly(points,color,stroke){if(shadowPass){fillSunShadowPolygon(points);return}if(legacyShadowColors.has(color))return;const materialColor=color;color=litPolygonColor(points,color);if(replayView){points=clipSecurityPolygon(points);if(points.length<3)return}ctx.beginPath();points.forEach((p,i)=>{let q=project(p[0],p[1],p[2]||0);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.closePath();ctx.fillStyle=materialFinish(points,color,materialColor);miniatureFill();drawMaterialGrain(points,color);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}}
 function line(a,b,color,width=1){if(shadowPass){fillSunShadowLine(a,b,width);return}color=sunlitColor(color,0,0,1);if(replayView&&(securityDepth(...a)<35||securityDepth(...b)<35))return;let p=project(...a),q=project(...b);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle=color;ctx.lineWidth=width*scale;ctx.stroke()}
 function groundRect(x,y,w,h,color,z=0){poly([[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]],color)}
 function box(x,y,w,d,h,color,side='#293b40',front='#35484a',z=0){if(shadowPass){sunShadowCuboid(x,y,w,d,z,h);return}if(replayView){securityBox(x,y,w,d,h,color,side,front,z);return}if((((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))||(activeMap===5||activeMap===11))){drawRallyBox(x,y,w,d,h,color,side,front,z);return}groundRect(x,y,w,d,color,z+h);poly([[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]],front);poly([[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]],side)}
@@ -2979,14 +2979,14 @@ function drawRoadMaterial(){
   if(replayView)return;
   const asphaltKey=SUN.key+'|'+((activeMap===1||((activeMap===6||activeMap===17)||(activeMap===7||activeMap===18)))?'cathedral':'original');let image=asphaltFinishes.get(asphaltKey);
   if(!image){image=document.createElement('canvas');image.width=256;image.height=256;const c=image.getContext('2d'),data=c.createImageData(256,256),base=finishRGB(sunlitColor((activeMap===1||((activeMap===6||activeMap===17)||(activeMap===7||activeMap===18)))?'#485963':'#565b5c',0,0,1));
-    for(let y=0;y<256;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4,n=(seeded(x,y+911)-.5)*27+(seeded(Math.floor(x/19),Math.floor(y/19)+912)-.5)*6;for(let k=0;k<3;k++)data.data[i+k]=clamp(base[k]+n,0,255);data.data[i+3]=255}c.putImageData(data,0,0);asphaltFinishes.set(asphaltKey,image)}
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4,n=(seeded(x,y+911)-.5)*4+(seeded(Math.floor(x/19),Math.floor(y/19)+912)-.5)*6;for(let k=0;k<3;k++)data.data[i+k]=clamp(base[k]+n,0,255);data.data[i+3]=255}c.putImageData(data,0,0);asphaltFinishes.set(asphaltKey,image)}
   ctx.save();ctx.transform(.866*scale,.5*scale,-.866*scale,.5*scale,ox,oy);ctx.fillStyle=ctx.createPattern(image,'repeat');ctx.fillRect(-830,-134,1660,268);if((((activeMap!==2&&activeMap!==12)&&(activeMap!==9&&activeMap!==13))&&(activeMap!==5&&activeMap!==11)))ctx.fillRect(-85,activeMap!==4?134:-470,170,activeMap!==4?376:980);ctx.restore();
 }
 function drawMaterialGrain(points,color){
   if(finishRGB(color)[3]<.9||Math.max(...points.map(p=>p[2]||0))<5)return;
   const p=points.map(q=>project(...q)),width=Math.max(...p.map(q=>q.x))-Math.min(...p.map(q=>q.x)),height=Math.max(...p.map(q=>q.y))-Math.min(...p.map(q=>q.y));if(width*height<110||width<6||height<6)return;
   if(!finishGrainTile){finishGrainTile=document.createElement('canvas');finishGrainTile.width=64;finishGrainTile.height=64;const c=finishGrainTile.getContext('2d'),data=c.createImageData(64,64);for(let i=0;i<4096;i++){const light=seeded(i,921)>.5;data.data[i*4]=light?255:10;data.data[i*4+1]=light?245:16;data.data[i*4+2]=light?221:22;data.data[i*4+3]=seeded(i,922)*14}c.putImageData(data,0,0)}
-  let pattern=grainPatterns.get(ctx);if(!pattern){pattern=ctx.createPattern(finishGrainTile,'repeat');grainPatterns.set(ctx,pattern)}ctx.save();ctx.fillStyle=pattern;ctx.fill();ctx.strokeStyle='#f5edcf20';ctx.lineWidth=Math.max(.3,.45*scale);ctx.stroke();ctx.restore();
+  let pattern=grainPatterns.get(ctx);if(!pattern){pattern=ctx.createPattern(finishGrainTile,'repeat');grainPatterns.set(ctx,pattern)}ctx.save();ctx.fillStyle=pattern;ctx.fill();ctx.restore();
 }
 function finishRGB(color){
   if(visualRGB.has(color))return visualRGB.get(color);let result;
@@ -10175,7 +10175,7 @@ poly=function(points,color,stroke){
   if(screen.every(p=>p.x<0)||screen.every(p=>p.x>W)||screen.every(p=>p.y<0)||screen.every(p=>p.y>H))return;
   const lit=litPolygonColor(points,color);
   ctx.beginPath();screen.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
-  const detail=!originsFastTerrain&&securityDepth(...points[0])<430;ctx.fillStyle=detail?materialFinish(points,lit,color):lit;ctx.fill();
+  const detail=!originsFastTerrain&&securityDepth(...points[0])<430;ctx.fillStyle=miniatureFace?miniatureCarFinish(points,lit,color):detail?materialFinish(points,lit,color):lit;miniatureFill();
   if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}
 };
 const beforeOriginsFastScenery=drawReplayScenery;
@@ -11610,10 +11610,10 @@ function monzaStockVolumeMesh(c,mesh){
 function raceEye(){return replayView?SECURITY_POLE:((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))||(activeMap===5||activeMap===11)?rallyLiveCamera:(((activeMap===3||activeMap===16)||((activeMap===10||activeMap===20||activeMap===21||activeMap===22||activeMap===23||activeMap===24||activeMap===25)||activeMap===14||activeMap===15))||(activeMap===8||activeMap===19))?spaCamera:(activeMap===7||activeMap===18)?classicLiveEye:{x:100000,y:100000,z:100000}}
 function raceDepth(p){return replayView?-securityDepth(...p):((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))||(activeMap===5||activeMap===11)?-rallyCameraDepth(...p):(((activeMap===3||activeMap===16)||((activeMap===10||activeMap===20||activeMap===21||activeMap===22||activeMap===23||activeMap===24||activeMap===25)||activeMap===14||activeMap===15))||(activeMap===8||activeMap===19))?-spaDepth(...p):(activeMap===7||activeMap===18)?-p[0]-p[1]+p[2]*.724:p[0]+p[1]+p[2]}
 function drawRaceCar(c){
-  const mesh=raceMesh(c),origin=carPoint(c,0,0,0),basis=[[1,0,0],[0,1,0],[0,0,1]].map(p=>carPoint(c,...p).map((v,i)=>v-origin[i]));
+  const mesh=raceMesh(c),smooth=miniatureNormals(mesh),origin=carPoint(c,0,0,0),basis=[[1,0,0],[0,1,0],[0,0,1]].map(p=>carPoint(c,...p).map((v,i)=>v-origin[i]));
   const eye=raceEye(),delta=[eye.x-origin[0],eye.y-origin[1],eye.z-origin[2]],local=basis.map(b=>b.reduce((n,v,i)=>n+v*delta[i],0)/b.reduce((n,v)=>n+v*v,0));
   const faces=[],vertices=new Map(),point=p=>{let q=vertices.get(p);if(!q){q=carPoint(c,...p);vertices.set(p,q)}return q};
-  const paint=originsPaint[c.stockPaint||0][0],sidePaint=shade(paint,.76);
+  const paint=originsPaint[c.stockPaint||0][0],sidePaint=paint;
   for(const f of mesh){
     if(f.nose&&(c.noseBroken||c.classicNoseBroken)||f.panel&&(f.panel===c.stockDetached||f.panel===c.rallyLostDoor)||f.wheel&&wheelDetached(c,...f.wheel))continue;
     const side=f.panel==='doorNeg'?-1:f.panel==='doorPos'?1:0;
@@ -11626,7 +11626,11 @@ function drawRaceCar(c){
     faces.push({f,opening,move,depth:raceDepth(point(center)),color:f.color==='paint'?paint:f.color==='sidePaint'?sidePaint:f.color});
   }
   faces.sort((a,b)=>a.depth-b.depth);
-  for(const {f,opening,move,color}of faces)poly(f.points.map(p=>opening?carPoint(c,...move(p)):point(p)),color);
+  for(const {f,opening,move,color}of faces){
+    const previous=miniatureFace;
+    miniatureFace={normals:smooth.get(f),basis,opening,side:f.panel==='doorNeg'?-1:1,color,car:c};
+    try{poly(f.points.map(p=>opening?carPoint(c,...move(p)):point(p)),color)}finally{miniatureFace=previous}
+  }
   if(c.raceClass==='classic'&&!c.classicDriverEjected){
     carBox(c,-10,-4,10,8,8,14,c.classicDriverSuit,'#526257','#82927f');
     sphere(...carPoint(c,-5,0,24.5),4.3*raceProfiles[c.raceClass].scale[2],c.driverHelmet,1.05);
@@ -11981,7 +11985,7 @@ function prepareSpaAsphalt(){
     const c=spaAsphaltTile.getContext('2d'),pixels=c.createImageData(512,256);let seed=0x15a7c903;
     for(let i=0;i<pixels.data.length;i+=4){
       seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const r=(seed>>>0)/4294967296;
-      const tone=Math.round(128+(r-.5)*95),mineral=r>.986?32:r<.018?-25:0;
+      const tone=Math.round(128+(r-.5)*8),mineral=r>.986?32:r<.018?-25:0;
       pixels.data[i]=tone+mineral;pixels.data[i+1]=tone+mineral;pixels.data[i+2]=tone+mineral+2;pixels.data[i+3]=255;
     }
     c.putImageData(pixels,0,0);
@@ -12402,7 +12406,7 @@ poly=function(points,color,stroke){
   const a=points[0],b=points[1],c=points[2],ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
   const side=Math.sign((uy*vz-uz*vy)*(SECURITY_POLE.x-a[0])+(uz*vx-ux*vz)*(SECURITY_POLE.y-a[1])+(ux*vy-uy*vx)*(SECURITY_POLE.z-a[2]));
   if(!cached||cached.epoch!==epoch||cached.color!==color||cached.side!==side){cached={epoch,color,side,lit:litPolygonColor(points,color)};if(!elevated&&!replayCarPass)replayFaceLightCache.set(original,cached)}
-  ctx.beginPath();for(let i=0;i<screen.length;i++){const p=screen[i];i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fillStyle=cached.lit;ctx.fill();
+  ctx.beginPath();for(let i=0;i<screen.length;i++){const p=screen[i];i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)}ctx.closePath();ctx.fillStyle=miniatureFace?miniatureCarFinish(points,cached.lit,color):cached.lit;miniatureFill();
   if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}
 };
 
@@ -12648,7 +12652,7 @@ poly=function(points,color,stroke){
   if(!mobileCarPass||shadowPass||replayView||sceneryGeometryCapture)return beforeMobileCarPolygon(points,color,stroke);
   points=clipPlayfieldPolygon(points);if(points.length<3)return;const q=points.map(p=>project(...p));if(q.every(p=>p.x<0)||q.every(p=>p.x>W)||q.every(p=>p.y<0)||q.every(p=>p.y>H))return;
   const left=Math.min(...q.map(p=>p.x)),right=Math.max(...q.map(p=>p.x)),top=Math.min(...q.map(p=>p.y)),bottom=Math.max(...q.map(p=>p.y));if((right-left)*(bottom-top)<.55)return;
-  ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=mobileCarLit(points,color);ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}
+  ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=miniatureCarFinish(points,mobileCarLit(points,color),color);miniatureFill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=scale;ctx.stroke()}
 };
 const beforeMobileGameplayRender=render;
 render=function(){
@@ -14399,7 +14403,7 @@ function studioFirAtlas(lit,variant){
  const colors=Array.from({length:16},(_,i)=>finishTone(base,.39+i*.065));
  for(let layer=0;layer<7;layer++){
   const z=172-layer*22,r=53-layer*6.8,tip=Math.max(4,z-57),shade=c.createLinearGradient(64-r,z,64+r,z);shade.addColorStop(0,finishTone(base,1.15));shade.addColorStop(.45,base);shade.addColorStop(1,finishTone(base,.55));c.fillStyle=shade;c.beginPath();c.moveTo(64,tip);for(let j=0;j<9;j++){const t=j/8,x=64+r*t,y=tip+(z-tip)*t+(j%2?6:-2);c.lineTo(x,y)}for(let j=8;j>=0;j--){const t=j/8;c.lineTo(64-r*t,tip+(z-tip)*t+(j%2?5:-1))}c.closePath();c.fill();
-  for(let j=0;j<105;j++){const t=Math.sqrt(seeded(j+layer*117,variant+4500)),x=(seeded(j,layer+4501)*2-1)*r*t,y=tip+(z-tip)*t,size=.6+seeded(j,4502)*1.5,tone=clamp(Math.floor(9-x/r*3+(seeded(j,4503)-.5)*5-(t>.85?2:0)),0,15);c.strokeStyle=colors[tone];c.lineWidth=size;c.beginPath();c.moveTo(64+x,y);c.lineTo(64+x+(x>0?2:-2),y+2+size);c.stroke()}
+  for(let j=0;j<0;j++){const t=Math.sqrt(seeded(j+layer*117,variant+4500)),x=(seeded(j,layer+4501)*2-1)*r*t,y=tip+(z-tip)*t,size=.6+seeded(j,4502)*1.5,tone=clamp(Math.floor(9-x/r*3+(seeded(j,4503)-.5)*5-(t>.85?2:0)),0,15);c.strokeStyle=colors[tone];c.lineWidth=size;c.beginPath();c.moveTo(64+x,y);c.lineTo(64+x+(x>0?2:-2),y+2+size);c.stroke()}
  }
  if(studioFirAtlases.size>=64)studioFirAtlases.delete(studioFirAtlases.keys().next().value);studioFirAtlases.set(key,image);return image;
 }
@@ -14427,7 +14431,7 @@ raceMesh=function(c){
   if(f.points.length<4||!f.normal||f.wheel)continue;
   if((f.persistentSideGlass||['#426979','#294a59','#688791'].includes(f.color))&&f.normal[1]*(f.center[1]||1)>0&&glassHighlights<2){const a=f.points[0],b=f.points[1],d=f.points.at(-1),points=[a,b,b.map((v,i)=>v+(d[i]-a[i])*.09),a.map((v,i)=>v+(d[i]-a[i])*.09)].map(p=>p.map((v,i)=>v+f.normal[i]/Math.max(1,Math.hypot(...f.normal))*.035));result.push(studioMeshFace(f,points,'#d6edfa50'));glassHighlights++}
   if(highlights>=6||!painted||f.normal[2]<Math.hypot(...f.normal)*.18)continue;
-  const a=f.points[0],b=f.points[1],center=f.center;if(Math.hypot(...b.map((v,i)=>v-a[i]))<9)continue;const n=f.normal.map(v=>v/Math.max(1,Math.hypot(...f.normal))*.04),points=[a,b,b.map((v,i)=>v+(center[i]-v)*.065),a.map((v,i)=>v+(center[i]-v)*.065)].map(p=>p.map((v,i)=>v+n[i]));result.push(studioMeshFace(f,points,'#fff0cb37'));highlights++;
+  const a=f.points[0],b=f.points[1],center=f.center;if(Math.hypot(...b.map((v,i)=>v-a[i]))<9)continue;const n=f.normal.map(v=>v/Math.max(1,Math.hypot(...f.normal))*.04),points=[a,b,b.map((v,i)=>v+(center[i]-v)*.065),a.map((v,i)=>v+(center[i]-v)*.065)].map(p=>p.map((v,i)=>v+n[i]));highlights++;
  }
  studioCarMeshes.set(mesh,result);return result;
 };
@@ -14435,8 +14439,8 @@ raceMesh=function(c){
 // Fine grass is baked into existing static ground caches, not drawn as blades.
 let studioGroundPass=false;const studioGrassTiles=new Map(),studioGrassPatterns=new WeakMap();
 function studioGrassPattern(lit){
- const rgb=finishRGB(lit),tone=rgb.slice(0,3).map(v=>Math.round(v/20)*20),key=tone.join(',');let image=studioGrassTiles.get(key);
- if(!image){image=document.createElement('canvas');image.width=image.height=64;const c=image.getContext('2d'),data=c.createImageData(64,64);for(let i=0;i<4096;i++){const noise=(seeded(i,4300)-.5)*11+Math.sin((i%64)/13+Math.floor(i/64)/17)*2;for(let k=0;k<3;k++)data.data[i*4+k]=clamp(tone[k]+noise,0,255);data.data[i*4+3]=255}c.putImageData(data,0,0);if(studioGrassTiles.size>=48)studioGrassTiles.clear();studioGrassTiles.set(key,image)}
+ const rgb=finishRGB(lit),tone=rgb.slice(0,3).map(v=>Math.round(v)),key=tone.join(',');let image=studioGrassTiles.get(key);
+ if(!image){image=document.createElement('canvas');image.width=image.height=64;const c=image.getContext('2d'),data=c.createImageData(64,64);for(let i=0;i<4096;i++){const noise=(seeded(i,4300)-.5)*2+Math.sin((i%64)/13+Math.floor(i/64)/17)*2;for(let k=0;k<3;k++)data.data[i*4+k]=clamp(tone[k]+noise,0,255);data.data[i*4+3]=255}c.putImageData(data,0,0);if(studioGrassTiles.size>=48)studioGrassTiles.clear();studioGrassTiles.set(key,image)}
  let patterns=studioGrassPatterns.get(ctx);if(!patterns){patterns=new Map();studioGrassPatterns.set(ctx,patterns)}if(!patterns.has(key))patterns.set(key,ctx.createPattern(image,'repeat'));return patterns.get(key);
 }
 const beforeStudioMaterial=materialFinish;
@@ -14448,7 +14452,7 @@ materialFinish=function(points,lit,base){
 // Multiscale aggregate: one atlas for every paved/gravel surface, no tyre marks.
 let studioRoadTile=null,studioRoadOverlay=null,studioRoadOverlayKey='';
 function studioAggregateAtlas(){
- if(studioRoadTile)return studioRoadTile;const image=document.createElement('canvas');image.width=384;image.height=256;const c=image.getContext('2d'),data=c.createImageData(384,256);for(let i=0;i<384*256;i++){const fine=(seeded(i,4400)-.5)*35,broad=Math.sin((i%384)/31)*Math.sin(Math.floor(i/384)/23)*3,stone=seeded(i,4401)>.985?20:0,tone=128+fine+broad+stone;data.data[i*4]=tone+1;data.data[i*4+1]=tone;data.data[i*4+2]=tone+3;data.data[i*4+3]=255}c.putImageData(data,0,0);return studioRoadTile=image;
+ if(studioRoadTile)return studioRoadTile;const image=document.createElement('canvas');image.width=384;image.height=256;const c=image.getContext('2d'),data=c.createImageData(384,256);for(let i=0;i<384*256;i++){const fine=(seeded(i,4400)-.5)*5,broad=Math.sin((i%384)/31)*Math.sin(Math.floor(i/384)/23)*3,stone=0,tone=128+fine+broad+stone;data.data[i*4]=tone+1;data.data[i*4+1]=tone;data.data[i*4+2]=tone+3;data.data[i*4+3]=255}c.putImageData(data,0,0);return studioRoadTile=image;
 }
 function studioRoadPoint(x,off){const base=rainBase(),rally=[2,5,9,11,12,13].includes(base);if([6,7].includes(base))return monzaPoint(x,off,.83);const y=rally?rallyRoadY(x)+off:base===1?stockCenter(x)+off:[10,14,15].includes(base)?off:spaY(x)+off;return[x,y,trackReceiverHeight(x,y)+.83]}
 function drawStudioMappedRoad(){
@@ -14986,6 +14990,93 @@ calibrateRaceCar=function(c,type,reset=false){
  if(k!==1){const p=raceProfiles[car.raceClass];car.l=p.l*k;car.w=p.w*k;car.h=p.h*k;car.raceLength=car.l;car.raceWidth=car.w}
  return car;
 };
+
+// Miniature material system: continuous satin paint, quiet terrain and sculpted foliage.
+// Physics, vehicle dimensions, stage selection and replay snapshots are unchanged.
+let miniatureFace=null;
+const miniatureNormalCache=new WeakMap();
+function miniatureNormals(mesh){
+  if(miniatureNormalCache.has(mesh))return miniatureNormalCache.get(mesh);
+  const groups=new Map(),result=new Map(),unit=n=>{const l=Math.hypot(...n)||1;return n.map(v=>v/l)},key=p=>p.map(v=>Math.round(v*1000)).join(',');
+  const material=f=>['paint','sidePaint'].includes(f.color)?'body':f.color;
+  for(const f of mesh){if(!f.normal)continue;const n=unit(f.normal);for(const p of f.points){const k=key(p)+'|'+material(f)+'|'+(f.panel||'')+'|'+(f.wheel?f.wheel.join(','):'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(n)}}
+  for(const f of mesh){const own=unit(f.normal||[0,0,1]);result.set(f,f.points.map(p=>{const k=key(p)+'|'+material(f)+'|'+(f.panel||'')+'|'+(f.wheel?f.wheel.join(','):''),near=(groups.get(k)||[own]).filter(n=>n.reduce((a,v,i)=>a+v*own[i],0)>.38);return unit(near.reduce((a,n)=>a.map((v,i)=>v+n[i]),[0,0,0]))}))}
+  miniatureNormalCache.set(mesh,result);return result;
+}
+function miniatureFill(){
+  // Same-material overlap seals antialias cracks; no bright polygon outlines.
+  if(!shadowPass&&(miniatureFace||miniatureGroundPass)&&ctx.globalAlpha>.99){ctx.save();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.65/Math.max(.5,DPR);ctx.lineJoin='round';ctx.stroke();ctx.restore()}
+  ctx.fill();
+}
+function miniatureCarFinish(points,lit,base){
+  if(!miniatureFace||points.length<3)return lit;
+  const face=miniatureFace,ns=face.normals;if(!ns||ns.length!==points.length)return lit;
+  const rgb=finishRGB(base);if(rgb[3]<.98)return lit;
+  const glass=rgb[2]>rgb[0]*1.12&&rgb[0]<125&&rgb[1]<165;
+  const samples=points.map((p,i)=>{
+    let n=ns[i];if(face.opening){const a=-face.side*face.opening,co=Math.cos(a),si=Math.sin(a);n=[n[0]*co-n[1]*si,n[0]*si+n[1]*co,n[2]]}
+    const normal=[0,1,2].map(j=>n.reduce((sum,v,k)=>sum+v*face.basis[k][j],0)),length=Math.hypot(...normal)||1;
+    const color=finishRGB(sunlitColor(base,...normal.map(v=>v/length),...p));
+    const q=project(...p);return {q,color,l:color[0]*.2126+color[1]*.7152+color[2]*.0722};
+  });
+  if(samples.some(s=>!Number.isFinite(s.q.x+s.q.y)))return lit;
+  const ordered=[...samples].sort((a,b)=>a.l-b.l),a=ordered[0],b=ordered.at(-1);
+  if(Math.hypot(b.q.x-a.q.x,b.q.y-a.q.y)<1||b.l-a.l<2)return lit;
+  const g=ctx.createLinearGradient(a.q.x,a.q.y,b.q.x,b.q.y);
+  const tint=(s,k)=>'rgb('+s.color.slice(0,3).map(v=>Math.round(clamp(v*k,0,255))).join(',')+')';
+  g.addColorStop(0,tint(a,glass?.91:1));g.addColorStop(1,tint(b,glass?1.09:1));return g;
+}
+// Uniform material illumination replaces a fresh bevel gradient on every face.
+const miniatureMeadowGradients=new WeakMap();
+materialFinish=function(points,lit,base){
+  if(miniatureFace)return miniatureCarFinish(points,lit,base);
+  const rgb=typeof base==='string'?finishRGB(base):null;
+  if(miniatureGroundPass&&!winterRace()&&rgb&&rgb[3]>.98&&rgb[1]>rgb[0]*1.07&&rgb[1]>rgb[2]*1.22&&rgb[1]<175&&Math.max(...points.map(p=>p[2]||0))-Math.min(...points.map(p=>p[2]||0))<5){
+    const epoch=[citySerial,SUN.key,W,H,ox,oy,scale,replayView].join('|');let cached=miniatureMeadowGradients.get(ctx);
+    if(!cached||cached.epoch!==epoch){const a=project(-450,-300,0),b=project(1100,650,0),g=ctx.createLinearGradient(a.x,a.y,b.x,b.y),tone=sunlitColor('#6e914b',0,0,1,0,0,0);g.addColorStop(0,finishTone(tone,1.05));g.addColorStop(1,finishTone(tone,.91));cached={epoch,g};miniatureMeadowGradients.set(ctx,cached)}return cached.g;
+  }
+  return lit;
+};
+drawMaterialGrain=function(){};
+drawSurfaceDetail=function(){};
+drawCircuitGroundDetail=function(){};
+drawOriginsAsphaltDetail=function(){};
+drawClassicInfieldDetail=function(){};
+// Tree crowns are softly modelled clusters, without a noisy leaf bitmap.
+const miniatureOldFoliage=drawDetailedFoliage,miniatureCrowns=new Map();
+drawDetailedFoliage=function(x,y,z,r,color,seed=0){
+  if(shadowPass)return miniatureOldFoliage(x,y,z,r,color,seed);
+  const p=project(x,y,z),px=project(x+r,y,z),py=project(x,y+r,z),radius=Math.max(Math.hypot(px.x-p.x,px.y-p.y),Math.hypot(py.x-p.x,py.y-p.y));
+  if(replayView&&p.depth<35||radius<.3||p.x+radius<0||p.x-radius>W||p.y+radius<0||p.y-radius>H)return;
+  const lit=sunlitColor(color,-.25,-.35,.9,x,y,z),variant=Math.abs(Math.floor(seed))%5,key=lit+'|'+variant;
+  let image=miniatureCrowns.get(key);
+  if(!image){image=document.createElement('canvas');image.width=image.height=128;const c=image.getContext('2d');
+    const g=c.createRadialGradient(43,36,8,68,68,66);g.addColorStop(0,finishTone(lit,1.22));g.addColorStop(.5,finishTone(lit,1.06));g.addColorStop(1,finishTone(lit,.72));c.fillStyle=g;
+    c.beginPath();c.arc(64,66,48,0,TAU);for(let j=0;j<9;j++){const a=j*TAU/9,rr=23+seeded(j,variant+9900)*4,cx=64+Math.cos(a)*30,cy=64+Math.sin(a)*28;c.moveTo(cx+rr,cy);c.arc(cx,cy,rr,0,TAU)}c.fill();
+    if(miniatureCrowns.size>160)miniatureCrowns.clear();miniatureCrowns.set(key,image);
+  }
+  ctx.drawImage(image,p.x-radius*1.15,p.y-radius*1.08,radius*2.3,radius*2.16);
+};
+// Softer studio illumination keeps readable volume and cool night-time shading.
+const miniatureLighting=setLightingPreset;
+setLightingPreset=function(name){miniatureLighting(name);if(!SUN.night){SUN.ambient=name==='morning'?.74:.69;SUN.diffuse=.34;SUN.tint=name==='morning'?[1.035,1.025,.98]:[1.075,1.015,.965];SUN.shadowOpacity=.27}sunColorCache.clear();sceneryCache.clear();staticSunShadows.clear();vehicleFinishCache.clear();stockGroundKey=rallyGroundKey=monzaGroundKey=spaGroundKey=''};
+
+// A single continuous grass material replaces alternating strips and patch tiles.
+let miniatureGroundPass=false;
+const miniatureGround=drawGround,miniatureSunlit=sunlitColor;
+const miniatureEarth=new Map([['#636668','#689345'],['#5d6062','#689345'],['#676a6d','#689345'],['#747854','#689345'],['#595b5d','#689345'],['#7b7454','#689345'],['#8f7c67','#b97c55'],['#988973','#c58a60']]);
+sunlitColor=function(color,nx,ny,nz,x,y,z){
+  if(miniatureGroundPass&&!miniatureFace&&typeof color==='string'&&!winterRace()){
+    if(miniatureEarth.has(color))color=miniatureEarth.get(color);
+    const rgb=finishRGB(color);
+    if(rgb[3]>.98&&rgb[1]>rgb[0]*1.07&&rgb[1]>rgb[2]*1.22&&rgb[1]<175&&nz>.85&&Math.abs(nx)<.22&&Math.abs(ny)<.22){
+      color='#6e914b';nx=0;ny=0;nz=1;
+    }
+  }
+  return miniatureSunlit(color,nx,ny,nz,x,y,z);
+};
+drawGround=function(){const old=miniatureGroundPass;miniatureGroundPass=true;try{return miniatureGround()}finally{miniatureGroundPass=old}};
+
 
 newMatch();
 
