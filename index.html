@@ -15082,7 +15082,7 @@ drawGround=function(){const old=miniatureGroundPass;miniatureGroundPass=true;try
 
 
 // Keep 30% of the extra spin advance; evasive rear-slip tuning is unchanged.
-const SPIN_ADVANCE_BLEND=.30;
+const SPIN_ADVANCE_BLEND=.36; // +20% relative to the previous .30 adjustment.
 function blendSpinAdvance(original,adjusted){return original+(adjusted-original)*SPIN_ADVANCE_BLEND}
 // Shared road handling: yaw does not cancel linear momentum.
 function handlingSurfaceGrip(c){
@@ -15495,6 +15495,30 @@ drawSpaCrowdMotion=function(s){
   ctx.save();ctx.clip(outside,'evenodd');
   try{return beforeOccludedSpaCrowd(s)}finally{ctx.restore()}
 };
+
+// Arm from any gameplay surface, including the HUD and launch controls.
+document.removeEventListener('pointerdown',screenLaunch);
+screenLaunch=function(e){
+  if(e.isPrimary===false||e.button>0||state!=='ready'||!sessionStarted||sessionPaused||portraitBlocked||helpWasOpen)return;
+  // Dialogs, settings and replay controls retain their own actions.
+  if(e.target.closest('[role="dialog"],dialog,input,select,a,#sessionGate,#raceTutorial,#fullscreen,#sound,#help,#cameraReplay,#continueCrash,#again,#clearRecord,#enterGame'))return;
+  launch();
+};
+document.addEventListener('pointerdown',screenLaunch,{capture:true});
+
+function syncVehicleTypeHUD(){
+  const card=$('raceFleetCard'),preview=$('raceFleetPreview');if(!card||!preview)return;
+  const hidden=replayActive||newsReplayRendering||state==='result';
+  if(card.hidden!==hidden)card.hidden=hidden;
+  if(hidden)return;
+  const type=currentRaceCategory(),labels={stock:'STOCK CAR',rally:'RALLY',formula:'F1',classic:'F1 ANOS 60',ftruck:'F TRUCK',hotrod:'HOT ROD'};
+  if(preview.dataset.raceType!==type)updateFleetThumbnail();
+  const label=labels[type];if(label){if($('raceFleetName').textContent!==label)$('raceFleetName').textContent=label;card.setAttribute('aria-label','Categoria da corrida: '+label)}
+}
+const beforeRestoredVehicleRound=initializeMapRound;
+initializeMapRound=function(){beforeRestoredVehicleRound();syncVehicleTypeHUD()};
+const beforeRestoredVehicleRender=render;
+render=function(){syncVehicleTypeHUD();try{return beforeRestoredVehicleRender()}finally{syncVehicleTypeHUD()}};
 
 newMatch();
 
