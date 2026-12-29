@@ -742,7 +742,7 @@ if(firstCrashAt===null&&spawnTimer<=0){
 }else if(state==='running'&&firstCrashAt!==null)spawnPostCrashArrival();
 driveSafeTraffic(dt);updateMapBeforeMotion(dt);
 
-for(const c of cars){if(c.railLocked||c.offCliff||c.sunk||c.canalBody)continue;const previousX=c.x,stockSpeed=c.kind==='stockCar'?Math.hypot(c.vx,c.vy):0;updateRecklessCar(c,dt);brakeAccidentVehicle(c,dt);applyAftermathTrafficBrake(c,dt);c.x+=c.vx*dt;c.y+=c.vy*dt;if(c.affected&&!c.rock){const drag=Math.exp(-((isHeavyRoadVehicle(c))?(c.damage>0?(c.kind==='carrier'?.18:.24):(c.kind==='carrier'?.06:.08)):c.damage>0?1.05:.10)*dt/stoppingTimeFactor(c));c.vx*=drag;c.vy*=drag;if(Math.hypot(c.vx,c.vy)>8||c.z>1)c.angle+=c.omega*dt*((isHeavyRoadVehicle(c))?.25:1);else c.omega=0;c.omega*=Math.exp(-2*dt);if(c.damage>0&&Math.hypot(c.vx,c.vy)<1){c.vx=0;c.vy=0;c.omega=0}}
+for(const c of cars){if(c.railLocked||c.offCliff||c.sunk||c.canalBody)continue;const previousX=c.x,stockSpeed=c.kind==='stockCar'?Math.hypot(c.vx,c.vy):0;updateRecklessCar(c,dt);brakeAccidentVehicle(c,dt);applyAftermathTrafficBrake(c,dt);c.x+=c.vx*dt;c.y+=c.vy*dt;if(c.affected&&!c.rock){const legacyDrag=Math.exp(-((isHeavyRoadVehicle(c))?(c.damage>0?(c.kind==='carrier'?.18:.24):(c.kind==='carrier'?.06:.08)):c.damage>0?1.05:.10)*dt/stoppingTimeFactor(c));const drag=inertialRoadSlide(c)?blendSpinAdvance(legacyDrag,Math.exp(-.14*dt)):legacyDrag;c.vx*=drag;c.vy*=drag;if(Math.hypot(c.vx,c.vy)>8||c.z>1)c.angle+=c.omega*dt*((isHeavyRoadVehicle(c))?.25:1);else c.omega=0;c.omega*=Math.exp(-2*dt);if(c.damage>0&&Math.hypot(c.vx,c.vy)<1){c.vx=0;c.vy=0;c.omega=0}}
  if(((activeMap===6||activeMap===17)||(activeMap===7||activeMap===18))&&c.monzaVehicle)updateMonzaSuspension(c,dt);else if(c.kind==='rallyCar')updateRallySuspension(c,previousX,dt);else if(c.kind==='formula')updateSpaVehicle(c,dt);else{c.vz-=240*dt;c.z=Math.max(0,c.z+c.vz*dt);if(c.z===0)c.vz=0}c.flash=Math.max(0,c.flash-dt);
  if(!c.sunk&&!c.rock&&c.damage>22&&Math.random()<dt*SMOKE_RATE)particles.push({x:c.x,y:c.y,z:(c.offCliff?c.fallDepth:c.z)+27,vx:rand(-8,12),vy:rand(-10,8),vz:rand(14,27),life:rand(1,2.2),max:2.2,size:rand(7,14),color:c.damage>65?'#687267':'#afb8a3',type:'smoke'});
  updateBrakeMarks(c,dt);if(c.kind==='stockCar'){stockTireSmoke(c,dt,stockSpeed);stockRunoffDust(c);stockDamageSmoke(c)}else if(c.kind==='rallyCar')rallyDust(c);tireSkidSound(c);
@@ -1794,9 +1794,11 @@ const cameraForward=(()=>{const x=-SECURITY_POLE.x,y=-SECURITY_POLE.y,z=15-SECUR
 const cameraRight=(()=>{const l=Math.hypot(cameraForward.x,cameraForward.y);return{x:cameraForward.y/l,y:-cameraForward.x/l,z:0}})();
 const cameraUp={x:cameraRight.y*cameraForward.z,y:-cameraRight.x*cameraForward.z,z:cameraRight.x*cameraForward.y-cameraRight.y*cameraForward.x};
 function securityDepth(x,y,z=0){return(x-SECURITY_POLE.x)*cameraForward.x+(y-SECURITY_POLE.y)*cameraForward.y+(z-SECURITY_POLE.z)*cameraForward.z}
+// Shared optical centre for perspective polygons, lines and projected bounds.
+function perspectiveScreenCenterY(){return H*([1,6,7,17,18].includes(activeMap)?.5:.47)}
 function securityProject(x,y,z=0){
   const dx=x-SECURITY_POLE.x,dy=y-SECURITY_POLE.y,dz=z-SECURITY_POLE.z,depth=securityDepth(x,y,z),focal=replayFocalLength();
-  return{x:W*.5+(dx*cameraRight.x+dy*cameraRight.y)*focal/Math.max(35,depth),y:H*((activeMap===1||((activeMap===6||activeMap===17)||(activeMap===7||activeMap===18)))?.5:.47)-(dx*cameraUp.x+dy*cameraUp.y+dz*cameraUp.z)*focal/Math.max(35,depth),depth};
+  return{x:W*.5+(dx*cameraRight.x+dy*cameraRight.y)*focal/Math.max(35,depth),y:perspectiveScreenCenterY()-(dx*cameraUp.x+dy*cameraUp.y+dz*cameraUp.z)*focal/Math.max(35,depth),depth};
 }
 function clipSecurityPolygon(points){
   const result=[];
@@ -7626,7 +7628,7 @@ function driveStockTraffic(dt){
     else if(!victim.damage&&!(victim.rollover&&!victim.rollLanded)){
       const slope=stockSlope(victim.x),side=victim.stockSlipSide;
       const across=(victim.y-stockCenter(victim.x)-victim.lane)*side;
-      victim.vx*=Math.exp(-(victim.monzaVehicle&&!victim.stockTumble&&elapsed-victim.stockManeuverAt<1.25?.62:3.4)*dt);
+      victim.vx*=spinResistanceFactor(victim,dt,victim.monzaVehicle&&!victim.stockTumble&&elapsed-victim.stockManeuverAt<1.25?.62:3.4);
       const slip=Math.max(0,(victim.vy-slope*victim.vx)*side);
       victim.vy=slope*victim.vx+side*slip*Math.exp(-(across>18?10:2)*dt);
     }
@@ -8686,7 +8688,7 @@ function driveRallyTraffic(dt){
   const roadVy=rallyRoadSlope(c.x)*c.vx;
   const toward=clamp((c.rallySpinOffset-(c.y-rallyRoadY(c.x)))*5,-134*travelScale,134*travelScale);
   if(c.rallyManeuverAt===undefined&&c.x+c.vx*dt<rallyRoute.incident&&!c.rollover){
-    c.vx*=Math.exp(-1.4*dt);
+    c.vx*=spinResistanceFactor(c,dt,1.4);
     c.vy+=clamp(roadVy+toward-c.vy,-360*travelScale*dt,360*travelScale*dt);
     if(c.rallyRollPlanned){
       const target=Math.atan2(c.vy,c.vx)+side*Math.PI/2,delta=Math.atan2(Math.sin(target-c.angle),Math.cos(target-c.angle));
@@ -8705,7 +8707,7 @@ function driveRallyTraffic(dt){
   if(c.rallyManeuverAt!==undefined&&c.damage===0){
     if(c.rallySideRoll&&!c.rollLanded)return;
     c.vy+=clamp(roadVy+toward*.28-c.vy,-265*travelScale*dt,265*travelScale*dt);
-    c.vx*=Math.exp(-(c.rallyRollPlanned?1.18:2.2)*dt);
+    c.vx*=spinResistanceFactor(c,dt,c.rallyRollPlanned?1.18:2.2);
     if(!c.rallyRollPlanned&&!c.rollover){
       const target=Math.atan(rallyRoadSlope(c.x))+side*Math.PI/2,delta=Math.atan2(Math.sin(target-c.angle),Math.cos(target-c.angle));
       c.omega=clamp(delta*4,-3.8,3.8);
@@ -9123,7 +9125,7 @@ function startSpaIncident(c){
   c.x=spaRoute.gate;c.y=spaY(c.x)+spaRoute.lanes[c.spaLane];c.affected=true;c.player=true;c.spaTrigger=true;
   for(const other of cars)if(other!==c&&other.x<c.x+80)other.spaWasBehindCrash=true;
   c.spaSpinSide=c.spaLane===0?1:-1;c.omega=c.spaSpinSide*8.9;
-  c.vx*=.70;c.vy=spaSlope(c.x)*c.vx+c.spaSpinSide*128;c.spaSpinOffset=c.spaLane===0?28:-28;
+  c.vx*=blendSpinAdvance(.70,.85);c.vy=spaSlope(c.x)*c.vx+c.spaSpinSide*128;c.spaSpinOffset=c.spaLane===0?28:-28;
   c.spaIncidentMode=['spin','sideways','tireWall'][Math.min(2,Math.floor(seeded(c.spaNumber,citySeed+591)*3))];
   if(c.spaIncidentMode==='tireWall'){c.vx=c.cruise*.94;c.vy=spaSlope(c.x)*c.vx+230;c.omega=0;c.angle=Math.atan2(c.vy,c.vx)}
   else if(c.spaIncidentMode==='sideways'){c.vx=c.cruise*.82;c.omega=c.spaSpinSide*4.5;c.spaSpinOffset=c.spaLane===0?12:-12}
@@ -9185,7 +9187,7 @@ function driveSpaTraffic(dt){
       c.vy=spaSlope(c.x)*c.vx+clamp((151-(c.y-spaY(c.x)))*4,140,260);
       c.angle=Math.atan2(c.vy,c.vx);c.omega=0;
     }else{
-      c.vx*=Math.exp(-(c.spaIncidentMode==='sideways'?1.85:elapsed<.85?1.05:3.0)*dt);
+      c.vx*=spinResistanceFactor(c,dt,c.spaIncidentMode==='sideways'?1.85:elapsed<.85?1.05:3.0);
       c.vy=spaSlope(c.x)*c.vx+clamp((c.spaSpinOffset-(c.y-spaY(c.x)))*4.2,-128,128);
       if(c.spaIncidentMode==='sideways'){
         const target=Math.atan(spaSlope(c.x))+c.spaSpinSide*Math.PI/2;
@@ -12092,7 +12094,7 @@ function updateAccidentAvoidance(c,dt){
   c.angle=Math.atan2(c.vy,Math.max(55,c.vx));c.braking=c.vx<old-12*dt;
   if((activeMap===7||activeMap===18)&&c.braking&&!passed){
     const slide=seeded(id,citySeed+9141)<.48,age=elapsed-c.racerAvoidStart;
-    if(slide)c.angle+=c.racerAvoidSide*.52*Math.sin(Math.min(1,age/.65)*Math.PI/2)*Math.min(1,c.vx/120);
+    // Shared evasive handling below supplies the rear-slip angle.
   }
   return true;
 }
@@ -12278,7 +12280,7 @@ drawReplayGround=function(){if((((activeMap===3||activeMap===16)||((activeMap===
 const beforeHalfOriginsIncident=startRallyIncident;
 startRallyIncident=function(c){
   beforeHalfOriginsIncident(c);
-  if((activeMap===5||activeMap===11)){c.originsShortTravel=true;c.vx*=.5;c.vy*=.5;c.rallySpinOffset*=.5}
+  if((activeMap===5||activeMap===11)){c.originsShortTravel=true;c.vx*=blendSpinAdvance(.5,.85);c.vy*=blendSpinAdvance(.5,.85);c.rallySpinOffset*=.5}
 };
 const beforeHalfOriginsBrake=brakeAccidentVehicle;
 brakeAccidentVehicle=function(c,dt){beforeHalfOriginsBrake(c,c.originsShortTravel?dt*.5:dt)};
@@ -12397,7 +12399,7 @@ poly=function(points,color,stroke){
   if(bounds&&points.some(p=>p[0]<bounds[0]||p[0]>bounds[1]||p[1]<bounds[2]||p[1]>bounds[3]))points=clipPlayfieldPolygon(points);
   if(points.length<3)return;
   const focal=replayFocalLength(),screen=[];let near=false;
-  for(const p of points){const dx=p[0]-SECURITY_POLE.x,dy=p[1]-SECURITY_POLE.y,dz=(p[2]||0)-SECURITY_POLE.z,d=dx*cameraForward.x+dy*cameraForward.y+dz*cameraForward.z;if(d<35){near=true;break}screen.push({x:W*.5+(dx*cameraRight.x+dy*cameraRight.y)*focal/d,y:H*.47-(dx*cameraUp.x+dy*cameraUp.y+dz*cameraUp.z)*focal/d})}
+  for(const p of points){const dx=p[0]-SECURITY_POLE.x,dy=p[1]-SECURITY_POLE.y,dz=(p[2]||0)-SECURITY_POLE.z,d=dx*cameraForward.x+dy*cameraForward.y+dz*cameraForward.z;if(d<35){near=true;break}screen.push({x:W*.5+(dx*cameraRight.x+dy*cameraRight.y)*focal/d,y:perspectiveScreenCenterY()-(dx*cameraUp.x+dy*cameraUp.y+dz*cameraUp.z)*focal/d})}
   if(near){points=clipSecurityPolygon(points);if(points.length<3)return;screen.length=0;for(const p of points)screen.push(securityProject(...p))}
   if(screen.every(p=>p.x<0)||screen.every(p=>p.x>W)||screen.every(p=>p.y<0)||screen.every(p=>p.y>H))return;
   const epoch=citySerial+'|'+SUN.key;
@@ -12835,7 +12837,7 @@ const beforeTyreSlipUpdate=update;
 update=function(dt){
   if(state==='running')for(const c of cars){
     if(!c.raceClass||!c.affected||c.rollover||c.monzaFalling||c.sunk||c.z-raceFloor(c)>3)continue;
-    const co=Math.cos(c.angle),si=Math.sin(c.angle),forward=c.vx*co+c.vy*si,lateral=-c.vx*si+c.vy*co,grip=(((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))?.52:1.15)*rainGripFactor(c),side=lateral*Math.exp(-grip*dt);
+    const co=Math.cos(c.angle),si=Math.sin(c.angle),forward=c.vx*co+c.vy*si,lateral=-c.vx*si+c.vy*co,grip=inertialRoadSlide(c)?blendSpinAdvance((((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))?.52:1.15)*rainGripFactor(c),.24*handlingSurfaceGrip(c)):(((activeMap===2||activeMap===12)||(activeMap===9||activeMap===13))?.52:1.15)*rainGripFactor(c),side=lateral*Math.exp(-grip*dt);
     c.vx=forward*co-side*si;c.vy=forward*si+side*co;
   }
   return beforeTyreSlipUpdate(dt);
@@ -13404,7 +13406,7 @@ startSpaIncident=function(c){
  c.x=spaRoute.gate;c.y=spaRoute.lanes[c.spaLane];c.affected=true;c.player=true;c.spaTrigger=true;c.bahrainTrigger=true;
  const bucket=Math.min(2,Math.floor(seeded(c.spaNumber,citySeed+2461)*3));c.bahrainStopSide=bucket-1;c.bahrainTargetY=(bucket-1)*70;
  c.bahrainSpinSide=seeded(c.spaNumber,citySeed+2462)<.5?-1:1;c.bahrainSpinStart=c.angle;c.bahrainSpinEnd=c.angle+c.bahrainSpinSide*(c.raceClass==='ftruck'?Math.PI*1.5:TAU+Math.PI/2);
- c.spaIncidentMode='spin';c.spaSpinOffset=c.bahrainTargetY;c.vx=c.cruise*.40;c.vy=0;c.omega=c.bahrainSpinSide*(c.raceClass==='ftruck'?3:5.6);c.braking=true;
+ c.spaIncidentMode='spin';c.spaSpinOffset=c.bahrainTargetY;c.vx=c.cruise*blendSpinAdvance(.40,.78);c.vy=0;c.omega=c.bahrainSpinSide*(c.raceClass==='ftruck'?3:5.6);c.braking=true;
  for(const other of cars)if(other!==c&&other.x<c.x+80)other.spaWasBehindCrash=true;
  player=c;crashFocus={x:c.x,y:c.y};$('stockTrigger').hidden=true;startReplayRecording();$('announce').textContent='O veículo perdeu aderência na reta e está rodando na pista.';
 };
@@ -13416,7 +13418,7 @@ driveSpaTraffic=function(dt){
 function guideBahrainSpin(c,dt){
  if(!c?.bahrainTrigger||c.bahrainGuideReleased)return;
  const duration=c.raceClass==='ftruck'?2.35:1.9,t=clamp(elapsed/duration,0,1),target=c.bahrainSpinStart+(c.bahrainSpinEnd-c.bahrainSpinStart)*(t*t*(3-2*t));
- c.vx*=Math.exp(-1.35*dt);const desired=clamp((c.bahrainTargetY-c.y)*3,-85,85);c.vy+=clamp(desired-c.vy,-170*dt,170*dt);
+ c.vx*=spinResistanceFactor(c,dt,1.35);const desired=clamp((c.bahrainTargetY-c.y)*3,-85,85);c.vy+=clamp(desired-c.vy,-170*dt,170*dt);
  c.omega=clamp((target-c.angle)*9,-(c.raceClass==='ftruck'?3.4:6.3),c.raceClass==='ftruck'?3.4:6.3);c.braking=true;c.aftermathBraking=true;
  if(elapsed>duration+.5&&Math.hypot(c.vx,c.vy)<20){c.vx=c.vy=c.omega=0;c.bahrainSpinStopped=true}
 }
@@ -13742,7 +13744,7 @@ updateMapBeforeMotion=function(dt){
  for(const [c,p]of old){if(c.affected)continue;if(c.vx<p.vx)c.vx=p.vx+(c.vx-p.vx)*.52;c.vy=p.vy+(c.vy-p.vy)*.48;c.angle=p.angle+(c.angle-p.angle)*.6}
 };
 const beforeBah2Start=startSpaIncident;
-startSpaIncident=function(c){beforeBah2Start(c);if(((activeMap!==10&&activeMap!==20&&activeMap!==21&&activeMap!==22&&activeMap!==23&&activeMap!==24&&activeMap!==25)&&activeMap!==14&&activeMap!==15))return;c.spaIncidentMode=['spin','sideways'][Math.floor(seeded(c.spaNumber,citySeed+2670)*2)];c.spaSpinOffset=seeded(c.spaNumber,2671)<.5?-24:24;c.vx=c.cruise*.44;c.vy=c.spaSpinOffset;c.omega=c.spaSpinSide*5.4;$('announce').textContent='O carro rodou na entrada da curva.'};
+startSpaIncident=function(c){beforeBah2Start(c);if(((activeMap!==10&&activeMap!==20&&activeMap!==21&&activeMap!==22&&activeMap!==23&&activeMap!==24&&activeMap!==25)&&activeMap!==14&&activeMap!==15))return;c.spaIncidentMode=['spin','sideways'][Math.floor(seeded(c.spaNumber,citySeed+2670)*2)];c.spaSpinOffset=seeded(c.spaNumber,2671)<.5?-24:24;c.vx=c.cruise*blendSpinAdvance(.44,.78);c.vy=c.spaSpinOffset;c.omega=c.spaSpinSide*5.4;$('announce').textContent='O carro rodou na entrada da curva.'};
 const beforeBah2Objects=collectSceneObjects;
 collectSceneObjects=function(scene){
  if(((activeMap!==10&&activeMap!==20&&activeMap!==21&&activeMap!==22&&activeMap!==23&&activeMap!==24&&activeMap!==25)&&activeMap!==14&&activeMap!==15))return beforeBah2Objects(scene);
@@ -14832,7 +14834,8 @@ const refineFocal=replayFocalLength;
 replayFocalLength=function(){return stock2Race()?Math.min(W*.57,H*.9):refineFocal()};
 const refineSpinStart=startSpaIncident,refineSpin=guideBahrainSpin,refineAvoid=guideBahrainAvoidance;
 startSpaIncident=function(...a){const r=refineSpinStart(...a);if([8,19].includes(activeMap))for(const c of cars)if(c.bahrainTrigger){c.advanceStart=c.x;c.advanceTarget=c.x+80}return r};
-guideBahrainSpin=function(c,dt){refineSpin(c,dt);if(!c?.bahrainTrigger||c.bahrainGuideReleased||!Number.isFinite(c.advanceTarget))return;const duration=c.raceClass==='ftruck'?2.35:1.9;c.vx=clamp((c.advanceTarget-c.x)/Math.max(dt,duration-elapsed),0,100);if(c.x>=c.advanceTarget-.3)c.vx=0};
+// Blend the original Bahrain advance with the inertia correction.
+guideBahrainSpin=function(c,dt){refineSpin(c,dt);if(!c?.bahrainTrigger||c.bahrainGuideReleased||!Number.isFinite(c.advanceTarget))return;const duration=c.raceClass==='ftruck'?2.35:1.9;const original=c.x>=c.advanceTarget-.3?0:clamp((c.advanceTarget-c.x)/Math.max(dt,duration-elapsed),0,100);c.vx=blendSpinAdvance(original,c.vx)};
 guideBahrainAvoidance=function(c,dt){if(!c.affected&&c.bahrainHazardSeenAt===undefined&&cars.some(o=>o!==c&&o.affected&&o.x>c.x-c.l&&o.x<c.x+800))c.bahrainHazardSeenAt=elapsed-.18;return refineAvoid(c,dt)};
 const refineUpdate=updateSpaVehicle;
 updateSpaVehicle=function(c,dt){refineUpdate(c,dt);if(!rally3Race()||c.y<=113)return;const road=rally3RoadHeight(c.x),peak=rally3LocalHeight(c.x,305),limit=road+Math.max(0,peak-road)*.5;if(rally3LocalHeight(c.x,c.y)<=limit&&c.y<=305)return;let lo=113,hi=Math.min(c.y,305);for(let i=0;i<18;i++){const mid=(lo+hi)/2;if(rally3LocalHeight(c.x,mid)>limit)hi=mid;else lo=mid}c.y=lo;c.vy=Math.min(0,c.vy)*.25;c.vx*=.82;c.vz=Math.min(0,c.vz||0);c.z=rally3LocalHeight(c.x,c.y);c.braking=true;terrainCarFrames.delete(c);settleRaceSupport(c)};
@@ -15077,6 +15080,280 @@ sunlitColor=function(color,nx,ny,nz,x,y,z){
 };
 drawGround=function(){const old=miniatureGroundPass;miniatureGroundPass=true;try{return miniatureGround()}finally{miniatureGroundPass=old}};
 
+
+// Keep 30% of the extra spin advance; evasive rear-slip tuning is unchanged.
+const SPIN_ADVANCE_BLEND=.30;
+function blendSpinAdvance(original,adjusted){return original+(adjusted-original)*SPIN_ADVANCE_BLEND}
+// Shared road handling: yaw does not cancel linear momentum.
+function handlingSurfaceGrip(c){
+  const base=rainBase();
+  const loose=[2,9,14].includes(base);
+  const snow=winterRace();
+  return clamp((loose?.76:1)*(snow?.58:1)*rainGripFactor(c),.25,1);
+}
+function inertialRoadSlide(c){
+  if(!c.raceClass||!c.affected||c.rollover||c.monzaFalling||c.monzaExitedBank||c.offCliff||c.sunk||c.exploded)return false;
+  if(c.z-raceFloor(c)>6)return false;
+  const speed=Math.hypot(c.vx,c.vy);
+  if(speed<1)return false;
+  const slip=Math.abs(Math.sin(c.angle-Math.atan2(c.vy,c.vx)));
+  return Math.abs(c.omega||0)>.25||slip>.16;
+}
+function spinResistanceFactor(c,dt,legacyRate){
+  if(!inertialRoadSlide(c))return Math.exp(-legacyRate*dt);
+  // 16 world units per metre. Brake capability grows more slowly than mass;
+  // tyre/road friction still supplies the main resistance for every class.
+  const load=clamp(Math.sqrt((c.mass||1.35)/1.35),.78,1.65);
+  const deceleration=72*handlingSurfaceGrip(c)/load;
+  const speed=Math.hypot(c.vx,c.vy);
+  return blendSpinAdvance(Math.exp(-legacyRate*dt),Math.max(0,1-deceleration*dt/Math.max(1,speed)));
+}
+const rearSlipStates=new WeakMap();
+function applyEvasiveRearSlip(c,dt,previousSpeed){
+  if(!c.raceClass||c.affected||c.rollover||c.waiting||c.sunk||c.offCliff||c.z-raceFloor(c)>6){rearSlipStates.delete(c);return}
+  let motion=rearSlipStates.get(c);
+  if(!motion){motion={angle:0,rate:0,applied:0};rearSlipStates.set(c,motion)}
+  const speed=Math.hypot(c.vx,c.vy),kmh=speed*3.6/16;
+  const deceleration=Math.max(0,(previousSpeed-speed)/Math.max(dt,1e-5));
+  const avoiding=c.racerAvoidAttempt&&!c.racerAvoidPassed||c.bahrainAvoidAttempt&&!c.bahrainAvoidPassed||c.truckEvasion||c.stockRunoff!==undefined||c.spaAvoidAt!==undefined||c.spaLateAvoidAt!==undefined;
+  const cross=c.vy-circuitRoadSlope(c.x)*c.vx;
+  const steering=clamp(cross/Math.max(55,speed*.18),-1,1);
+  const grip=handlingSurfaceGrip(c),mass=clamp((c.mass||1.35)/1.35,.4,5);
+  const classStability=c.raceClass==='formula'?.68:c.raceClass==='ftruck'?.7:c.raceClass==='classic'?1.12:1;
+  const hardBrake=avoiding&&(c.braking||c.aftermathBraking)&&deceleration>35&&kmh>65&&firstCrashAt!==null;
+  const speedLoad=clamp((kmh-65)/100,0,1);
+  const brakeLoad=clamp(deceleration/(16*9.81),0,1);
+  const target=hardBrake?clamp(steering*speedLoad*brakeLoad*.28*classStability/Math.sqrt(grip),-.26,.26):0;
+  // A damped yaw response gives the rear time to step out and then recover.
+  const response=9/Math.pow(mass,.22),damping=2*response;
+  motion.rate+=(response*response*(target-motion.angle)-damping*motion.rate)*dt;
+  motion.angle=clamp(motion.angle+motion.rate*dt,-.28,.28);
+  if(speed<12){motion.angle*=Math.exp(-12*dt);motion.rate*=Math.exp(-12*dt)}
+  if(Math.abs(motion.angle)<1e-5&&Math.abs(motion.rate)<1e-4){motion.angle=0;motion.rate=0}
+  if(speed>1&&motion.angle){
+    const heading=Math.atan2(c.vy,c.vx),drift=motion.angle*.12;
+    // Rotate the velocity without increasing its magnitude; body yaw leads
+    // the path, so the rear slides outward instead of the car pivoting in place.
+    c.vx=Math.cos(heading+drift)*speed;c.vy=Math.sin(heading+drift)*speed;
+    c.angle+=motion.angle;
+  }
+  motion.applied=motion.angle;motion.heading=c.angle;
+}
+const beforeInertialHandlingMotion=updateMapBeforeMotion;
+updateMapBeforeMotion=function(dt){
+  const previous=new Map();
+  for(const c of cars){
+    if(!c.raceClass)continue;
+    previous.set(c,Math.hypot(c.vx,c.vy));
+    const motion=rearSlipStates.get(c);
+    if(motion&&!c.affected&&Math.abs(c.angle-motion.heading)<1e-6)c.angle-=motion.applied;
+  }
+  beforeInertialHandlingMotion(dt);
+  if(state!=='running'||sessionPaused||portraitBlocked||document.hidden||helpWasOpen)return;
+  for(const c of cars)if(previous.has(c))applyEvasiveRearSlip(c,dt,previous.get(c));
+};
+
+// Three gameplay views per stage. Recorded replay cameras remain independent.
+let gameplayCameraVariant=0,gameplayPerspectivePass=false,gameplayLens=null;
+let gameplayLensKey='';
+const gameplayCameraPlans={
+  1:{low:[540,-1],other:[-650,-480,540],aim:120},
+  2:{low:[570,1],other:[-850,420,460],aim:-110},
+  3:{low:[820,-1],other:[-650,-570,610],aim:100},
+  5:{low:[510,1],other:[-690,550,510],aim:30},
+  6:{low:[550,-1],other:[-640,-520,530],aim:100},
+  7:{low:[500,-1],other:[650,-550,500],aim:60},
+  8:{low:[980,1],other:[-940,-460,400],aim:-100},
+  9:{low:[600,1],other:[-850,480,470],aim:-100},
+  10:{low:[-330,-1],other:[1060,540,600],aim:0},
+  14:{low:[-280,-1],other:[1080,520,650],aim:0},
+  21:{low:[-350,-1],other:[1050,-770,600],aim:-40},
+  23:{low:[-580,-1],other:[1100,-650,650],aim:-460}
+};
+function gameplayCameraFamily(){return activeMap===15?14:snowCourses[rainBase()]??rainBase()}
+function gameplayWorldPoint(x,y,z){return curvedRenderCourse()?bah2Position(x,y,z):[x,y,z]}
+function makeGameplayLens(variant=gameplayCameraVariant){
+  const id=gameplayCameraFamily(),plan=gameplayCameraPlans[id];
+  if(!plan||variant===0)return null;
+  const curved=curvedRenderCourse(),rally=[2,5,9].includes(id),route=curved||[3,8].includes(id)?spaRoute:rally?rallyRoute:stockTrack;
+  const cx=plan.low[0],cy=circuitRoadY(cx),half=route.half??route.width??route.edge;
+  const ax=plan.aim,ay=circuitRoadY(ax),az=trackReceiverHeight(ax,ay)+12;
+  let eye;
+  if(variant===1){
+    // Prefer the shoulder with fewer solid objects between camera and incident.
+    const obstruction=side=>{
+      const origin=gameplayWorldPoint(cx,cy+side*(half+5*16),trackReceiverHeight(cx,cy)+10*16);
+      const aim=gameplayWorldPoint(ax,ay,az);let blocked=0;
+      for(const s of scenery){
+        if(s.destroyed||s.groundOnly||s.h<30)continue;
+        let b=sceneryRenderBounds(s);if(curved)b=bah2PhysicalBounds(b);
+        let lo=.03,hi=.97;
+        for(const [axis,k]of [['X',0],['Y',1],['Z',2]]){
+          const d=aim[k]-origin[k];
+          if(Math.abs(d)<1e-6){if(origin[k]<b['min'+axis]||origin[k]>b['max'+axis]){lo=1;hi=0;break}}
+          else{const a=(b['min'+axis]-origin[k])/d,c=(b['max'+axis]-origin[k])/d;lo=Math.max(lo,Math.min(a,c));hi=Math.min(hi,Math.max(a,c))}
+        }
+        if(lo<=hi)blocked+=s.rallyTree||s.category==='tree'?1:4;
+      }
+      return blocked;
+    };
+    const preferred=plan.low[1],side=obstruction(-preferred)<obstruction(preferred)?-preferred:preferred,y=cy+side*(half+5*16);
+    // The road level, not surrounding banks, defines the 10 m camera height.
+    eye=gameplayWorldPoint(cx,y,trackReceiverHeight(cx,cy)+10*16);
+  }else if(curved){eye=[...plan.other];eye[2]+=trackReceiverHeight(ax,ay)}
+  else{eye=[plan.other[0],circuitRoadY(plan.other[0])+plan.other[1],trackReceiverHeight(plan.other[0],circuitRoadY(plan.other[0]))+plan.other[2]]}
+  const target=gameplayWorldPoint(ax,ay,az),position={x:eye[0],y:eye[1],z:eye[2]};
+  const f=target.map((v,i)=>v-eye[i]),length=Math.hypot(...f);for(let i=0;i<3;i++)f[i]/=length;
+  const h=Math.hypot(f[0],f[1]),right=[f[1]/h,-f[0]/h,0],up=[right[1]*f[2],-right[0]*f[2],right[0]*f[1]-right[1]*f[0]];
+  const lens={position,target:{x:target[0],y:target[1],z:target[2]},f,right,up,variant,family:id};
+  // Fit the incident and its approach, rather than distant scenery behind the lens.
+  const samples=[];
+  for(let i=0;i<=16;i++)for(const side of [-1,1])for(const lift of [0,55]){
+    const x=ax-330+i*660/16,y=circuitRoadY(x)+side*Math.min(half+30,155),z=trackReceiverHeight(x,y)+lift;
+    const p=gameplayWorldPoint(x,y,z),d=p.map((v,j)=>v-eye[j]),depth=d.reduce((n,v,j)=>n+v*f[j],0);
+    if(depth>80)samples.push({x:d.reduce((n,v,j)=>n+v*right[j],0)/depth,y:-d.reduce((n,v,j)=>n+v*up[j],0)/depth});
+  }
+  const spanX=Math.max(.3,...samples.map(p=>Math.abs(p.x)*2)),spanY=Math.max(.2,...samples.map(p=>Math.abs(p.y)*2));
+  lens.focal=Math.min(W*.84/spanX,H*.70/spanY,W*1.1);
+  return lens;
+}
+const beforeGameplayCameraRound=initializeMapRound;
+initializeMapRound=function(){
+  beforeGameplayCameraRound();
+  gameplayCameraVariant=Math.floor(Math.random()*3);gameplayLensKey='';gameplayLens=null;
+};
+const beforeGameplayCameraFocal=replayFocalLength;
+replayFocalLength=function(){return gameplayPerspectivePass?gameplayLens.focal:beforeGameplayCameraFocal()};
+const beforeGameplayCameraEpoch=cctvEnvironmentKey;
+cctvEnvironmentKey=function(){return beforeGameplayCameraEpoch()+(gameplayPerspectivePass?'|gameplay-camera|'+gameplayLensKey:'')};
+function renderAlternativeGameplay(){
+  const key=[citySerial,activeMap,gameplayCameraVariant,W,H,DPR].join('|');
+  if(key!==gameplayLensKey){gameplayLens=makeGameplayLens();gameplayLensKey=key}
+  if(!gameplayLens)return beforeGameplayCameraRender();
+  // Reuse the engine's perspective drawing primitives on the LIVE scene. No
+  // replay playback, recording, archive, clock, or saved camera is advanced.
+  const objects=[SECURITY_POLE,cameraForward,cameraRight,cameraUp],saved=objects.map(p=>({...p}));
+  const old={view:replayView,scale,frames:replayFrames,index:replayIndex};
+  const scene={cars,people,riders,pigeons,pipes,rubble,particles,waterSources,stationFires,bridgeFalls,wheels:looseWheels,effects:explosionEffects,cranes:fallenCranes,stockParts,marks,blood:bloodMarks};
+  const frame={...scene,time:elapsed,worldTime,stockTires:stockTireWalls.map(s=>s.stockMask),stockFences:stockFences.map(s=>s.stockFenceMask),spaTires:spaTireWalls.map(s=>s.mask),stockHelicopterStart:stockHelicopterStart??-1,spaFlightStart};
+  ctx.save();
+  gameplayPerspectivePass=true;replayView=true;replayFrames=[frame];replayIndex=0;
+  setReplayCamera(gameplayLens.position,gameplayLens.target);
+  try{
+    const focal=gameplayLens.focal;scale=focal/650;
+    ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);drawCityBackdrop();prepareCCTVCache();
+    drawReplayGround();drawNightGroundLights(scene);drawSunShadows(scene);drawContactOcclusion(scene);drawBloodMarks();drawSkidMarks(marks);
+    for(const object of sortSceneObjects(collectSceneObjects(scene))){scale=clamp(focal/object.depth,.18,2.2);object.draw()}
+    scale=focal/650;ctx.globalAlpha=1;drawCinematicAtmosphere();
+  }finally{
+    gameplayPerspectivePass=false;replayView=old.view;scale=old.scale;replayFrames=old.frames;replayIndex=old.index;
+    objects.forEach((p,i)=>Object.assign(p,saved[i]));ctx.restore();
+  }
+}
+const beforeGameplayCameraRender=render;
+render=function(){
+  if(gameplayCameraVariant===0||replayActive||replayView||newsReplayRendering||state==='result')return beforeGameplayCameraRender();
+  setMobileGameplayDensity();return presentCompleteMobileFrame(renderAlternativeGameplay);
+};
+
+// Gameplay-only visibility: include full crowns and trees baked into terrain.
+const gameplayTreeWorldBounds=new WeakMap();
+let gameplayVisibilityPass=false,gameplayHiddenTrees=new WeakSet(),gameplayHiddenTreeLocations=new Set(),gameplayVisibilityKey='';
+function gameplayVegetation(s){return !!(s.rallyTree||s.stockTree||s.forestTree||s.monzaBackdrop||s.forestTone&&s.h&&(s.r||s.crownRadius)||/tree|pine|bush/i.test(s.category||''))}
+function gameplayVegetationBounds(s){
+  let b=gameplayTreeWorldBounds.get(s);if(b)return b;
+  const r=Math.max(s.r||0,s.crownRadius||0,(s.w||0)*(/stockTree/i.test(s.category||'')||s.stockTree?.85:.5),12)*1.25,g=s.ground??s.elevation??0,h=s.h||80,points=[];
+  for(const x of [s.x-r,s.x+r])for(const y of [s.y-r,s.y+r])for(const z of [g,g+h+r*.7])points.push(gameplayWorldPoint(x,y,z));
+  b={};for(const [i,a]of ['X','Y','Z'].entries()){b['min'+a]=Math.min(...points.map(p=>p[i]));b['max'+a]=Math.max(...points.map(p=>p[i]))}
+  gameplayTreeWorldBounds.set(s,b);return b;
+}
+function gameplaySightIntersection(origin,target,b){
+  let lo=0,hi=1;
+  for(const [i,a]of ['X','Y','Z'].entries()){
+    const d=target[i]-origin[i];
+    if(Math.abs(d)<1e-8){if(origin[i]<b['min'+a]||origin[i]>b['max'+a])return false}
+    else{const x=(b['min'+a]-origin[i])/d,y=(b['max'+a]-origin[i])/d;lo=Math.max(lo,Math.min(x,y));hi=Math.min(hi,Math.max(x,y));if(lo>hi)return false}
+  }
+  return lo<.96&&hi>.005;
+}
+function gameplayLensVisibilityCost(lens){
+  const eye=Object.values(lens.position),plan=gameplayCameraPlans[lens.family],targets=[];
+  for(const dx of [-240,-120,0,120,240])for(const off of [-75,0,75]){
+    const x=plan.aim+dx,y=circuitRoadY(x)+off;targets.push(gameplayWorldPoint(x,y,trackReceiverHeight(x,y)+28));
+  }
+  let cost=0;
+  for(const s of scenery){
+    if(s.destroyed||!gameplayVegetation(s))continue;
+    const b=gameplayVegetationBounds(s),inside=['X','Y','Z'].every((a,i)=>eye[i]>=b['min'+a]-12&&eye[i]<=b['max'+a]+12);
+    if(inside)cost+=10000;
+    for(const target of targets)if(gameplaySightIntersection(eye,target,b))cost+=10;
+  }
+  return cost;
+}
+function orientGameplayLens(base,position){
+  const target=Object.values(base.target),eye=Object.values(position),f=target.map((v,i)=>v-eye[i]),distance=Math.hypot(...f);
+  for(let i=0;i<3;i++)f[i]/=distance;
+  const h=Math.hypot(f[0],f[1]),right=[f[1]/h,-f[0]/h,0],up=[right[1]*f[2],-right[0]*f[2],right[0]*f[1]-right[1]*f[0]];
+  const oldDistance=Math.hypot(...target.map((v,i)=>v-Object.values(base.position)[i]));
+  return {...base,position,f,right,up,focal:base.focal*distance/oldDistance};
+}
+const beforeClearGameplayLens=makeGameplayLens;
+makeGameplayLens=function(variant=gameplayCameraVariant){
+  const base=beforeClearGameplayLens(variant);if(!base)return base;
+  const candidates=[base],plan=gameplayCameraPlans[base.family];
+  if(variant===1){
+    const rally=[2,5,9].includes(base.family),route=curvedRenderCourse()||[3,8].includes(base.family)?spaRoute:rally?rallyRoute:stockTrack,half=route.half??route.width??route.edge;
+    for(const dx of [-160,-80,0,80,160])for(const side of [plan.low[1],-plan.low[1]]){
+      const x=plan.low[0]+dx,y=circuitRoadY(x),p=gameplayWorldPoint(x,y+side*(half+80),trackReceiverHeight(x,y)+160);
+      candidates.push(orientGameplayLens(base,{x:p[0],y:p[1],z:p[2]}));
+    }
+  }else{
+    const t=base.target,dx=base.position.x-t.x,dy=base.position.y-t.y;
+    for(const angle of [-.5,-.25,.25,.5]){const co=Math.cos(angle),si=Math.sin(angle);candidates.push(orientGameplayLens(base,{x:t.x+dx*co-dy*si,y:t.y+dx*si+dy*co,z:base.position.z}))}
+  }
+  let best=base,bestCost=gameplayLensVisibilityCost(base);
+  for(const lens of candidates.slice(1)){if(bestCost===0)break;const cost=gameplayLensVisibilityCost(lens);if(cost<bestCost){best=lens;bestCost=cost}}
+  best.obstructionCost=bestCost;return best;
+};
+function gameplayVisibilityProjection(p,lens){
+  if(!lens)return curvedRenderCourse()?physicalBah2(()=>project(...p)):project(...p);
+  const eye=Object.values(lens.position),d=p.map((v,i)=>v-eye[i]),depth=d.reduce((n,v,i)=>n+v*lens.f[i],0),distance=Math.max(35,depth);
+  return {x:W*.5+d.reduce((n,v,i)=>n+v*lens.right[i],0)*lens.focal/distance,y:perspectiveScreenCenterY()-d.reduce((n,v,i)=>n+v*lens.up[i],0)*lens.focal/distance,depth};
+}
+function gameplayTreeMasksAction(s,lens){
+  const b=gameplayVegetationBounds(s),points=[];
+  for(const x of [b.minX,b.maxX])for(const y of [b.minY,b.maxY])for(const z of [b.minZ,b.maxZ])points.push(gameplayVisibilityProjection([x,y,z],lens));
+  if(points.every(p=>Number.isFinite(p.depth)&&p.depth<=0))return false;
+  const left=Math.max(0,Math.min(...points.map(p=>p.x))),right=Math.min(W,Math.max(...points.map(p=>p.x))),top=Math.max(0,Math.min(...points.map(p=>p.y))),bottom=Math.min(H,Math.max(...points.map(p=>p.y)));
+  const area=Math.max(0,right-left)*Math.max(0,bottom-top),overlap=Math.max(0,Math.min(right,W*.86)-Math.max(left,W*.14))*Math.max(0,Math.min(bottom,H*.9)-Math.max(top,H*.18));
+  if(area<W*H*.12||overlap<W*H*.035)return false;
+  if(!lens)return area>W*H*.30;
+  const center=[(b.minX+b.maxX)/2,(b.minY+b.maxY)/2,(b.minZ+b.maxZ)/2],depth=gameplayVisibilityProjection(center,lens).depth,targetDistance=Math.hypot(...Object.values(lens.target).map((v,i)=>v-Object.values(lens.position)[i]));
+  return depth<targetDistance*.85||area>W*H*.35;
+}
+function prepareGameplayVisibility(){
+  const key=[citySerial,navRevision,activeMap,gameplayCameraVariant,W,H,DPR].join('|');
+  if(key===gameplayVisibilityKey)return;
+  const lensKey=[citySerial,activeMap,gameplayCameraVariant,W,H,DPR].join('|');
+  if(gameplayCameraVariant&&gameplayLensKey!==lensKey){gameplayLens=makeGameplayLens();gameplayLensKey=lensKey}
+  const lens=gameplayCameraVariant?gameplayLens:null;
+  gameplayHiddenTrees=new WeakSet();
+  gameplayHiddenTreeLocations=new Set();
+  for(const s of scenery)if(!s.destroyed&&gameplayVegetation(s)&&gameplayTreeMasksAction(s,lens)){gameplayHiddenTrees.add(s);gameplayHiddenTreeLocations.add(s.x+'|'+s.y)}
+  gameplayVisibilityKey=key;
+}
+function guardGameplayTree(draw){return function(s,...args){if(gameplayVisibilityPass&&!shadowPass&&(gameplayHiddenTrees.has(s)||gameplayVegetation(s)&&gameplayHiddenTreeLocations.has(s.x+'|'+s.y)))return;return draw(s,...args)}}
+drawScenery=guardGameplayTree(drawScenery);drawReplayScenery=guardGameplayTree(drawReplayScenery);
+drawForestTree=guardGameplayTree(drawForestTree);drawRallyTreeOnTerrain=guardGameplayTree(drawRallyTreeOnTerrain);
+drawClassicDistantTree=guardGameplayTree(drawClassicDistantTree);drawCompletePine=guardGameplayTree(drawCompletePine);
+drawRally2DistantTree=guardGameplayTree(drawRally2DistantTree);drawOriginsDistantTree=guardGameplayTree(drawOriginsDistantTree);
+drawRemasterStockTree=guardGameplayTree(drawRemasterStockTree);drawRallyPine=guardGameplayTree(drawRallyPine);
+const beforeClearGameplayRender=render;
+render=function(){
+  if(replayActive||replayView||newsReplayRendering||state==='result')return beforeClearGameplayRender();
+  prepareGameplayVisibility();const previous=gameplayVisibilityPass;gameplayVisibilityPass=true;
+  try{return beforeClearGameplayRender()}finally{gameplayVisibilityPass=previous}
+};
 
 newMatch();
 
