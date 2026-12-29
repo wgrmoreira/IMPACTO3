@@ -8977,7 +8977,7 @@ function drawSpaStand(s){
     line([xx,y+6,g+91],[xx,y+56,g+96],'#71817e',2);
   }
   // One continuous canopy; all faces share exactly the same elevated frame.
-  const roof=[[x-8,y-9,g+105],[x+w+8,y-9,g+105],[x+w+8,y+65,g+96],[x-8,y+65,g+96]];
+  const roof=spaGrandstandRoofPoints(s);
   poly(roof,'#344b4f');
   for(let i=0;i<4;i++){const a=roof[i],b=roof[(i+1)%4];poly([a,b,[b[0],b[1],b[2]-3],[a[0],a[1],a[2]-3]],'#607572')}
   const frontY=s.y+s.d+1;
@@ -9006,8 +9006,8 @@ function buildSpaStage(){
     const ground=spaHeight(x,y),s={x,y,w,d:96,h:110,ground,category:'spaStand',indestructible:true,colliders:[]};
     addMapScenery(s,rect(x,y,w,96),drawSpaStand);
   }
-  for(const side of [-1,1])for(let x=-1095;x<1000;x+=130){
-    const offset=side<0?365:171,y=spaY(x)+side*offset,ground=spaHeight(x,y),w=Math.min(130,1040-x);
+  for(const side of [-1,1])for(let x=-1095;x<1000;x+=24){
+    const offset=side<0?365:171,y=spaY(x)+side*offset,ground=spaHeight(x,y),w=Math.min(24,1040-x);
     const ys=[spaY(x)+side*offset,spaY(x+w)+side*offset];
     const s={x,y,w,d:55,h:48,ground,side,offset,category:'spaBarrier',indestructible:true,colliders:[]};
     addMapScenery(s,rect(x,Math.min(...ys)-3,w,Math.abs(ys[1]-ys[0])+6),drawSpaBarrier);
@@ -9382,13 +9382,13 @@ function spaPassSound(c){
 }
 function buildSpaTires(){
   spaTireWalls=[];
-  for(let from=-1080;from<1010;from+=90){
+  for(let from=-1080;from<1010;from+=18){
     const stacks=[];
-    for(let x=from;x<Math.min(from+90,1010);x+=18)for(const row of [0,1]){
+    for(let x=from;x<Math.min(from+18,1010);x+=18)for(const row of [0,1]){
       const y=spaY(x)+151-row*17;
       stacks.push({x,y,z:spaHeight(x,y),color:Math.floor((x+1080)/126)%2?'#c5a735':'#b74637'});
     }
-    const ys=stacks.map(p=>p.y),s={x:from-9,y:Math.min(...ys)-9,w:90,d:Math.max(...ys)-Math.min(...ys)+18,
+    const ys=stacks.map(p=>p.y),s={x:from-9,y:Math.min(...ys)-9,w:18,d:Math.max(...ys)-Math.min(...ys)+18,
       h:14,ground:Math.min(...stacks.map(p=>p.z)),spaTires:true,index:spaTireWalls.length,mask:0,stacks,
       category:'spaTireWall',indestructible:true,colliders:[]};
     spaTireWalls.push(s);addMapScenery(s,rect(s.x,s.y,s.w,s.d),drawSpaTires);
@@ -10392,7 +10392,7 @@ function drawMonzaTerrain(){
   }
   for(const off of [-112,-35,52,127])monzaRibbon(-900,900,off,off+(off===-35?2.8:1.4),off===-35?'#c1ad6c':'#c9c9bb',.68);
   for(let x=-900;x<900;x+=56){
-    const a=monzaPoint(x,-125,.63),b=monzaPoint(x,135,.63);line(a,b,'#595b5d70',.65);
+    for(let off=-125;off<135;off+=10)line(monzaPoint(x,off,.63),monzaPoint(x,Math.min(135,off+10),.63),'#595b5d70',.65);
     for(const off of [-70,12,83])line(monzaPoint(x+5,off,.66),monzaPoint(x+43,off+.9,.66),'#5356583d',.8);
   }
   for(let i=0;i<105;i++){
@@ -10758,7 +10758,7 @@ const beforeMonzaRailImpact=hitIndestructible;
 hitIndestructible=function(s,c,contact,speed){
   if(((activeMap===6||activeMap===17)||(activeMap===7||activeMap===18))&&s.category==='monzaRail'&&state==='running'){
     const closing=c.vx*contact.nx+c.vy*contact.ny;
-    if(closing>=90){breakMonzaRail(s,c,closing,contact.nx,contact.ny);return}
+    if(closing>=90&&monzaRailBreakAllowed(s,c)){breakMonzaRail(s,c,closing,contact.nx,contact.ny);return}
   }
   beforeMonzaRailImpact(s,c,contact,speed);
 };
@@ -14747,9 +14747,9 @@ function rigidCarFrame(c){const o=vehicleWorldPoint(c,0,0,0),axis=[[1,0,0],[0,1,
 carPoint=function(c,u,v,z=0){if(stock3RigidCar!==c)return beforeRigidCarPoint(c,u,v,z);if(!stock3RigidFrame)return vehicleWorldPoint(c,u,v,z);const {o,axis:a}=stock3RigidFrame;return[o[0]+a[0][0]*u+a[1][0]*v+a[2][0]*z,o[1]+a[0][1]*u+a[1][1]*v+a[2][1]*z,o[2]+a[0][2]*u+a[1][2]*v+a[2][2]*z]};
 const beforeRigidEye=raceEye,beforeRigidCarDraw=drawRaceCar;
 raceEye=function(){return stock3RigidCar&&bah2PhysicalPass?(replayView?SECURITY_POLE:spaCamera):beforeRigidEye()};
-drawRaceCar=function(c){if(!(stock3Race()||[10,20].includes(activeMap))||!c.raceClass)return beforeRigidCarDraw(c);const old=stock3RigidCar,frame=stock3RigidFrame;stock3RigidCar=c;stock3RigidFrame=rigidCarFrame(c);try{return physicalBah2(()=>beforeRigidCarDraw(c))}finally{stock3RigidCar=old;stock3RigidFrame=frame}};
+drawRaceCar=function(c){if(!curvedRenderCourse()||!c.raceClass)return beforeRigidCarDraw(c);const old=stock3RigidCar,frame=stock3RigidFrame;stock3RigidCar=c;stock3RigidFrame=rigidCarFrame(c);try{return physicalBah2(()=>beforeRigidCarDraw(c))}finally{stock3RigidCar=old;stock3RigidFrame=frame}};
 const beforeRigidReplayVehicle=drawReplayVehicle;
-drawReplayVehicle=function(c){if((stock3Race()||[10,20].includes(activeMap))&&c.raceClass){drawRaceCar(c);return}return beforeRigidReplayVehicle(c)};
+drawReplayVehicle=function(c){if(curvedRenderCourse()&&c.raceClass){drawRaceCar(c);return}return beforeRigidReplayVehicle(c)};
 
 const vehicleCategoryNames={stock:'Stock Car',rally:'Rally',formula:'F1',classic:'F1 anos 60',ftruck:'F Truck',hotrod:'Hot Rod'};
 function trackCatalogue(){return raceStageFamilies.map(f=>[...f]).sort((a,b)=>Math.min(...a)-Math.min(...b)).map(family=>family.sort((a,b)=>a-b).map(id=>({id,name:mapNames[id],weather:Object.hasOwn(rainCourses,id)?'Chuva':Object.hasOwn(snowCourses,id)||id===15?'Neve':'Normal',categories:[...(fTruckChoices[id]||['rally'])].map(type=>vehicleCategoryNames[type]||type.replace(/(^|[ _-])\w/g,s=>s.toUpperCase()))}))).flat()}
@@ -15353,6 +15353,147 @@ render=function(){
   if(replayActive||replayView||newsReplayRendering||state==='result')return beforeClearGameplayRender();
   prepareGameplayVisibility();const previous=gameplayVisibilityPass;gameplayVisibilityPass=true;
   try{return beforeClearGameplayRender()}finally{gameplayVisibilityPass=previous}
+};
+
+// Monza: spectators beyond the raised bank must not paint through it.
+monzaHiddenPedestrian=function(p){return monzaCircuit()&&p.y-monzaCenter(p.x)>125&&(p.z||0)<monzaCrestPoint(p.x)[2]-8};
+const beforeMonzaHiddenPeople=pedestrian;
+pedestrian=function(p){if(monzaHiddenPedestrian(p))return;return beforeMonzaHiddenPeople(p)};
+
+// One probability draw per distinct vehicle/rail contact, never per physics tick.
+const monzaRailContactDecisions=new WeakMap();
+function monzaRailBreakAllowed(s,c){
+  let contacts=monzaRailContactDecisions.get(s);if(!contacts){contacts=new WeakMap();monzaRailContactDecisions.set(s,contacts)}
+  const previous=contacts.get(c);
+  if(previous&&worldTime-previous.last<.5){previous.last=worldTime;return previous.allowed}
+  const allowed=Math.random()<.30;contacts.set(c,{last:worldTime,allowed});return allowed;
+}
+
+// Fill opaque terrain joins in the same material, without drawing grid edges.
+const beforeSealedMiniatureFill=miniatureFill;
+miniatureFill=function(){
+  if(!shadowPass&&miniatureGroundPass&&ctx.globalAlpha>.99){
+    const paint=ctx.fillStyle,opaque=typeof paint!=='string'||finishRGB(paint)[3]>.99;
+    if(opaque){ctx.fill();ctx.save();ctx.strokeStyle=paint;ctx.lineWidth=1.2/Math.max(.5,DPR);ctx.lineJoin='round';ctx.stroke();ctx.restore();return}
+  }
+  return beforeSealedMiniatureFill();
+};
+const beforeSealedSpaFace=drawSpaWorldFace;
+drawSpaWorldFace=function(f){if(miniatureGroundPass&&f.points)return poly(f.points,f.color,f.stroke);return beforeSealedSpaFace(f)};
+// Separate texture triangles were exposing tile joins at grazing view angles.
+drawStudioMappedRoad=function(){};
+
+// Keep the Rally 3 camera position, using a rectilinear lens and a small re-aim.
+const beforeRectilinearGameplayLens=makeGameplayLens;
+makeGameplayLens=function(variant=gameplayCameraVariant){
+  const lens=beforeRectilinearGameplayLens(variant);if(!lens||!rally3Race())return lens;
+  const p=bah2Path(-600+Math.PI*.5*310),target={x:lens.target.x*.8+p.x*.2,y:lens.target.y*.8+p.y*.2,z:lens.target.z};
+  const changed=orientGameplayLens({...lens,target},lens.position);
+  changed.focal=Math.max(lens.focal,W*.85);return changed;
+};
+const beforeRectilinearSpaFit=fitSpaCamera;
+fitSpaCamera=function(){beforeRectilinearSpaFit();if(!rally3Race())return;const focal=spaCamera.focal;spaCamera.focal=Math.max(focal,W*.85);if(spaCamera.focal!==focal){const k=spaCamera.focal/focal;ox=W*.5+(ox-W*.5)*k;oy=H*.55+(oy-H*.55)*k;scale*=k;spaGroundKey=''}};
+
+function relocateRoadsideObject(s,x,y,ground=s.ground||0){
+  const dx=x-s.x,dy=y-s.y,dz=ground-(s.ground||0);s.x=x;s.y=y;s.ground=ground;
+  for(const c of s.colliders||[]){c.x+=dx;c.y+=dy;if(Number.isFinite(c.zMin))c.zMin+=dz;if(Number.isFinite(c.zMax))c.zMax+=dz}
+  const bounds=sceneBounds.get(s);if(bounds)sceneBounds.set(s,{...bounds,x:bounds.x+dx,y:bounds.y+dy});
+  if(s.roadLamp){s.lightX+=dx;s.lightY+=dy;s.lightZ+=dz}
+  sceneryCache.delete(s);groundedGeometry.delete(s);wholeTreeLayers.delete(s);
+}
+function arrangeRallyRescueAndPoles(){
+  const ambulance=scenery.find(s=>s.category==='rallyAmbulance');
+  if(ambulance){
+    const model=ambulance.model,x=270,y=rallyRoadY(x)-rallyRoute.width-72,dx=x-model.x,dy=y-model.y;
+    relocateRoadsideObject(ambulance,ambulance.x+dx,ambulance.y+dy,rallyHeight(x,y));
+    model.x=x;model.y=y;model.z=rallyHeight(x,y);
+  }
+  const sign=scenery.find(s=>s.category==='rallySign');
+  if(sign)relocateRoadsideObject(sign,410,rallyRoadY(410)-rallyRoute.width-30,rallyHeight(410,rallyRoadY(410)-rallyRoute.width-30));
+  const poles=scenery.filter(s=>s.roadLamp&&s.oldWood).sort((a,b)=>a.x-b.x);
+  poles.forEach((s,i)=>{const x=i===poles.length-1?490:s.x,y=rallyRoadY(x)-rallyRoute.width-120;relocateRoadsideObject(s,x,y,rallyHeight(x,y))});
+  const x=730,y=rallyRoadY(x)-rallyRoute.width-120;
+  poles.push(refinementLamp(x,y,rallyHeight(x,y),true));poles.sort((a,b)=>a.x-b.x);
+  for(let i=0;i<poles.length;i++){if(i+1<poles.length)poles[i].nextPole=poles[i+1];else delete poles[i].nextPole}
+}
+function addMonzaRescueAmbulance(){
+  const x=260,y=monzaCenter(x)-305,ground=8,model=makeEmergencyCar(x,y,Math.atan(monzaSlope(x)),'ambulance');
+  model.z=ground;model.vx=model.vy=model.vz=model.omega=0;
+  const s={x:x-48,y:y-25,w:96,d:50,h:49,ground,model,category:'monzaAmbulance',indestructible:true,material:'metal',colliders:[{x:x-46,y:y-23,w:92,d:46,zMin:ground,zMax:ground+42}]};
+  addMapScenery(s,rect(s.x,s.y,s.w,s.d),a=>{drawRallyAmbulance(a);drawVehicleNightLights(a.model)});
+}
+function setBackRally2Forest(){
+  const bounds=stageBounds[activeMap];
+  for(const s of scenery){
+    if(!s.rallyTree)continue;
+    const radius=Math.max(s.r||0,s.crownRadius||0)*1.3,center=rallyRoadY(s.x),side=Math.sign(s.y-center)||1;
+    const y=clamp(s.y+side*160,bounds[2]+radius+12,bounds[3]-radius-12);
+    relocateRoadsideObject(s,s.x,y,rallyHeight(s.x,y));
+    // Trees are depth-sorted after ground shadows, not baked into the ground.
+    s.rally2Backdrop=false;s.groundOnly=false;s.rally2DepthSortedTree=true;
+    classicTreeMeshes.delete(s);completePineMeshes.delete(s);studioPines.delete(s);rally2Canopies.delete(s);
+  }
+  rally2GroundKey='';
+}
+const beforeRoadsideLayout=generateMatchCity;
+generateMatchCity=function(){
+  beforeRoadsideLayout();
+  if([2,12].includes(activeMap))arrangeRallyRescueAndPoles();
+  if([7,18].includes(activeMap))addMonzaRescueAmbulance();
+  if([9,13].includes(activeMap))setBackRally2Forest();
+  if([2,12,7,18,9,13].includes(activeMap)){navRevision++;navCache=null;completeLampSerial=-1;staticSunShadows.clear();sceneryCache.clear();cctvGroundImage=null}
+};
+const beforeRescueShadow=castScenerySunShadow;
+castScenerySunShadow=function(s){if(s.category==='monzaAmbulance'){if(!s.destroyed)drawRallyAmbulance(s);return}return beforeRescueShadow(s)};
+// The original per-pole sprite bounds do not contain the long power wires.
+const beforeConnectedPoleLive=drawScenery,beforeConnectedPoleReplay=drawReplayScenery;
+drawScenery=function(s){if([2,12].includes(activeMap)&&s.roadLamp&&s.oldWood){if(!s.destroyed)s.f();return}return beforeConnectedPoleLive(s)};
+drawReplayScenery=function(s){if([2,12].includes(activeMap)&&s.roadLamp&&s.oldWood){if(!s.destroyed)s.f();return}return beforeConnectedPoleReplay(s)};
+
+// Keep a finite stand-off from BOTH branches of the race route. A narrow
+// rectilinear lens alone cannot prevent near-camera perspective stretching.
+function safeTracksideGameplayLens(lens){
+  const stock3=lens.family===23,c2=lens.family===7;
+  if(!stock3&&!c2)return lens;
+  const t=lens.target,k=stock3?1.45:1.25;
+  let eye={x:t.x+(lens.position.x-t.x)*k,y:t.y+(lens.position.y-t.y)*k,z:lens.position.z+(stock3?240:170)};
+  let adjusted=orientGameplayLens(lens,eye);
+  const route=stock3?spaRoute:stockTrack,nearLimit=stock3?460:400;
+  for(let attempt=0;attempt<3;attempt++){
+    let nearest=Infinity;
+    for(let i=0;i<=96;i++)for(const side of [-1,0,1]){
+      const x=route.start+(route.end-route.start)*i/96,y=circuitRoadY(x)+side*(route.half??route.edge),p=gameplayWorldPoint(x,y,trackReceiverHeight(x,y)+35);
+      const d=p.reduce((n,v,j)=>n+(v-Object.values(adjusted.position)[j])*adjusted.f[j],0);nearest=Math.min(nearest,d);
+    }
+    if(nearest>=nearLimit)break;
+    const delta=nearLimit-nearest+20;
+    eye={x:adjusted.position.x-adjusted.f[0]*delta,y:adjusted.position.y-adjusted.f[1]*delta,z:adjusted.position.z-adjusted.f[2]*delta};
+    adjusted=orientGameplayLens(lens,eye);
+  }
+  adjusted.focal=Math.max(adjusted.focal,W*.9);adjusted.minimumRoadDepth=nearLimit;return adjusted;
+}
+const beforeSafeTracksideLens=makeGameplayLens;
+makeGameplayLens=function(variant=gameplayCameraVariant){const lens=beforeSafeTracksideLens(variant);return lens?safeTracksideGameplayLens(lens):lens};
+
+function spaGrandstandRoofPoints(s){return [[s.x-8,s.y-9,s.ground+105],[s.x+s.w+8,s.y-9,s.ground+105],[s.x+s.w+8,s.y+65,s.ground+96],[s.x-8,s.y+65,s.ground+96]]}
+function spaRoofAboveSpectators(s,eye){
+  // The canopy falls 9 units over its 74-unit depth.
+  const roofAtEye=s.ground+105-(eye.y-(s.y-9))*9/74;
+  return eye.z>roofAtEye;
+}
+const beforeOccludedSpaCrowd=drawSpaCrowdMotion;
+drawSpaCrowdMotion=function(s){
+  if(![3,16].includes(activeMap)||s.category!=='spaStand')return beforeOccludedSpaCrowd(s);
+  const eye=replayView?SECURITY_POLE:spaCamera;
+  if(!spaRoofAboveSpectators(s,eye))return beforeOccludedSpaCrowd(s);
+  // Static seats are already drawn before the roof. Animated spectators and
+  // camera flashes are painted afterwards, so mask the opaque canopy here.
+  const roof=spaGrandstandRoofPoints(s),points=(replayView?clipSecurityPolygon(roof):roof).map(p=>project(...p));
+  if(points.length<3||points.some(p=>!Number.isFinite(p.x+p.y)))return beforeOccludedSpaCrowd(s);
+  const outside=new Path2D();outside.rect(-W*4,-H*4,W*9,H*9);
+  points.forEach((p,i)=>i?outside.lineTo(p.x,p.y):outside.moveTo(p.x,p.y));outside.closePath();
+  ctx.save();ctx.clip(outside,'evenodd');
+  try{return beforeOccludedSpaCrowd(s)}finally{ctx.restore()}
 };
 
 newMatch();
