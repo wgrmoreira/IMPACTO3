@@ -15778,6 +15778,95 @@ guideBahrainSpin=function(c,dt){
   if(Math.hypot(c.vx,c.vy)<12)c.omega*=Math.min(1,Math.hypot(c.vx,c.vy)/12);
 };
 
+// Original roadside parodies, shared by the dry and snowy Rally stages.
+const roadsideParodies=[
+  {name:'PlayStacion',tag:'JOGUE SEM FREIOS',color:'#254c99',ink:'#f4f1e5',accent:'#70c8dc'},
+  {name:'Caco-Cola',tag:'ABRA A BATIDA',color:'#b93736',ink:'#fff1da',accent:'#ebc9ad'},
+  {name:'Amazom',tag:'ENTREGAS EM ALTA ROTACAO',color:'#eee3c8',ink:'#293a42',accent:'#e69b38'}
+];
+function parodyPoint(s,u,v,z){const ca=Math.cos(s.angle),sa=Math.sin(s.angle);return[s.cx+u*ca-v*sa,s.cy+u*sa+v*ca,s.ground+z]}
+function parodyBox(s,u,v,z,w,d,h,color,side){
+  const q=(a,b,c)=>parodyPoint(s,a,b,c),a=u-w/2,b=u+w/2,c=v-d/2,e=v+d/2;
+  const faces=[{p:[q(a,c,z+h),q(b,c,z+h),q(b,e,z+h),q(a,e,z+h)],color},
+    {p:[q(a,c,z),q(b,c,z),q(b,c,z+h),q(a,c,z+h)],color:side},
+    {p:[q(b,e,z),q(a,e,z),q(a,e,z+h),q(b,e,z+h)],color:side},
+    {p:[q(a,e,z),q(a,c,z),q(a,c,z+h),q(a,e,z+h)],color:side},
+    {p:[q(b,c,z),q(b,e,z),q(b,e,z+h),q(b,c,z+h)],color:side}];
+  faces.sort((a,b)=>meshFaceDepth(a.p)-meshFaceDepth(b.p));for(const f of faces)poly(f.p,f.color);
+}
+function drawRoadsideParody(s){
+  if(s.destroyed)return;const brand=roadsideParodies[s.parodyBrand];
+  for(const u of [-52,52]){const p=parodyPoint(s,u,0,0),foot=trackReceiverHeight(p[0],p[1])-s.ground;parodyBox(s,u,0,foot,5,6,40-foot,'#a18d69','#71634d')}
+  parodyBox(s,0,0,33,151,7,53,'#b4b29a','#6d776e');
+  const eye=raceEye(),side=(eye.x-s.cx)*-Math.sin(s.angle)+(eye.y-s.cy)*Math.cos(s.angle)>=0?1:-1,v=side*3.6;
+  poly([parodyPoint(s,-72,v,36),parodyPoint(s,72,v,36),parodyPoint(s,72,v,83),parodyPoint(s,-72,v,83)],brand.color);
+  for(const z of [38,80])line(parodyPoint(s,-69,v+side*.08,z),parodyPoint(s,69,v+side*.08,z),brand.accent,1.4);
+  if(shadowPass)return;
+  surfaceLettering(brand.name,(u,z)=>parodyPoint(s,u,v+side*.12,65+z),s.parodyBrand===0?123:116,17,brand.ink);
+  surfaceLettering(brand.tag,(u,z)=>parodyPoint(s,u,v+side*.13,47+z),124,6.7,brand.ink);
+  if(s.parodyBrand===2){
+    const points=Array.from({length:11},(_,i)=>parodyPoint(s,-29+i*5.8,v+side*.16,57-4*Math.sin(i*Math.PI/10)));
+    for(let i=1;i<points.length;i++)line(points[i-1],points[i],brand.accent,1.7);
+    line(points.at(-1),parodyPoint(s,25,v+side*.16,59),brand.accent,1.7);
+  }
+}
+function parodyFootprint(cx,cy,angle){const ca=Math.cos(angle),sa=Math.sin(angle),points=[];for(const u of [-77,77])for(const v of [-5,5])points.push([cx+u*ca-v*sa,cy+u*sa+v*ca]);return points}
+function parodyRoadEdge(){return [5,11].includes(activeMap)?101:[9,13].includes(activeMap)?92:rallyRoute.width}
+function roadsideParodyPlacement(x,offset,clearTrees=false){
+  const angle=Math.atan(rallyRoadSlope(x)),cx=x,cy=rallyRoadY(x)+offset,points=parodyFootprint(cx,cy,angle),edge=parodyRoadEdge();
+  // Check the whole sign against the actual curved road, not just its center.
+  const margin=Math.min(...Array.from({length:25},(_,i)=>[-5,5].map(v=>{const u=-77+i*154/24,a=cx+u*Math.cos(angle)-v*Math.sin(angle),b=cy+u*Math.sin(angle)+v*Math.cos(angle);return Math.abs(b-rallyRoadY(a))-edge})).flat());
+  if(margin<10||margin>35||points.some(p=>!mapPointInside(p[0],p[1],12)))return null;
+  const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0])),minY=Math.min(...points.map(p=>p[1])),maxY=Math.max(...points.map(p=>p[1]));
+  const ground=Math.max(...points.map(p=>trackReceiverHeight(p[0],p[1])));
+  const treesToRelocate=[];
+  for(const s of scenery){
+    if(s.destroyed||s.groundOnly)continue;
+    if(s.category==='rally2Rail'){
+      // The elevated panel clears the low rail; test its two actual feet
+      // against individual rail colliders instead of intersecting empty AABBs.
+      if((s.colliders||[]).some(b=>[-52,52].some(u=>{const px=cx+u*Math.cos(angle),py=cy+u*Math.sin(angle);return px+7>b.x&&px-7<b.x+b.w&&py+7>b.y&&py-7<b.y+b.d})))return null;
+      continue;
+    }
+    const b=sceneryRenderBounds(s);if(maxX+12>b.minX&&minX-12<b.maxX&&maxY+12>b.minY&&minY-12<b.maxY){if(clearTrees&&gameplayVegetation(s))treesToRelocate.push(s);else return null}
+  }
+  if(people.some(p=>p.x>minX-16&&p.x<maxX+16&&p.y>minY-16&&p.y<maxY+16))return null;
+  return{cx,cy,angle,ground,x:minX,y:minY,w:maxX-minX,d:maxY-minY,roadClearance:margin,treesToRelocate};
+}
+function installRoadsideParodies(){
+  if(![2,12,5,11,9,13].includes(activeMap)||scenery.some(s=>s.parodyBillboard))return;
+  for(let brand=0;brand<3;brand++){
+    if(brand===1&&[2,12].includes(activeMap))continue;
+    let pose=null;const target=[-740,-160,480][brand];
+    const offsets=[18,24,30,36,42].flatMap(gap=>[-(parodyRoadEdge()+gap),parodyRoadEdge()+gap]);
+    for(const off of offsets){for(const dx of [0,-45,45,-90,90,-135,135,-180,180,-225,225,-270,270,-315,315,-360,360]){pose=roadsideParodyPlacement(target+dx,off);if(pose)break}if(pose)break}
+    if(!pose)for(const off of offsets){for(let x=-1010;x<=790;x+=20){pose=roadsideParodyPlacement(x,off);if(pose)break}if(pose)break}
+    if(!pose)for(const off of offsets){for(const dx of [0,-90,90,-180,180,-270,270,-360,360]){pose=roadsideParodyPlacement(target+dx,off,true);if(pose)break}if(pose)break}
+    if(!pose)continue;
+    for(const tree of pose.treesToRelocate){
+      const side=Math.sign(tree.y-rallyRoadY(tree.x))||1;
+      const y=rallyRoadY(tree.x)+side*(parodyRoadEdge()+240);
+      relocateRoadsideObject(tree,tree.x,y,trackReceiverHeight(tree.x,y));gameplayTreeWorldBounds.delete(tree);rally2Canopies.delete(tree);
+    }
+    delete pose.treesToRelocate;
+    const s={...pose,h:88,category:'parodyBillboard',parodyBillboard:true,parodyBrand:brand,material:'wood',color:roadsideParodies[brand].color,indestructible:false,colliders:[]};
+    for(const u of [-52,52]){const p=parodyPoint(s,u,0,0);s.colliders.push({x:p[0]-4,y:p[1]-4,w:8,d:8,zMin:trackReceiverHeight(p[0],p[1]),zMax:s.ground+39})}
+    for(let u=-66;u<=66;u+=12){const p=parodyPoint(s,u,0,0);s.colliders.push({x:p[0]-7,y:p[1]-7,w:14,d:14,zMin:s.ground+33,zMax:s.ground+86})}
+    addMapScenery(s,rect(s.x,s.y,s.w,s.d),drawRoadsideParody);
+  }
+  navRevision++;navCache=null;
+}
+const beforeParodyRound=initializeMapRound;
+initializeMapRound=function(){beforeParodyRound();installRoadsideParodies()};
+const beforeParodyBounds=sceneryRenderBounds;
+sceneryRenderBounds=function(s){return s.parodyBillboard?solidRenderBounds(s.x-2,s.y-2,s.w+4,s.d+4,s.ground-20,110):beforeParodyBounds(s)};
+const beforeParodyDestruction=destroyScenery;
+destroyScenery=function(s,c,force){
+  if(!s.parodyBillboard)return beforeParodyDestruction(s,c,force);
+  const first=rubble.length,was=s.destroyed;beforeParodyDestruction(s,c,force);
+  if(!was&&s.destroyed)for(let i=first;i<rubble.length;i++){const p=rubble[i];p.z+=s.ground;p.color=i%3?s.color:'#a78c64'}
+};
+
 newMatch();
 
 installViewportGuards();
